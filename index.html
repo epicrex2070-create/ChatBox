@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ChatBox</title>
+  <link rel="stylesheet" href="style.css">
+ </head>
+ <body>
+  <div class="side" id="side">
+   <div id="loginView">
+    <h2>Sign in</h2>
+    <p class="sm">Use your email and a password. New here? Press Create account. ChatBox is for ages 13 and up.</p>
+    <input type="email" id="lEmail" placeholder="you@email.com" autocomplete="email"> <input type="password" id="lPass" placeholder="Password (8+ characters)" autocomplete="current-password">
+    <p class="err" id="lErr"></p>
+    <div class="row">
+     <button class="primary" id="lGo" style="flex:1">Sign in</button><button class="ghost" id="lNew" style="flex:1">Create account</button>
+    </div>
+    <button class="x" id="lForgot" style="margin-top:10px;font-size:13px;text-decoration:underline;color:var(--mut)">Forgot password?</button>
+    <p class="ok" id="lOk"></p>
+   </div>
+   <div id="verifyView" class="hide">
+    <h2>Check your email</h2>
+    <p class="sm">We sent a verification link to <b id="vEmail"></b>. Open it (check spam too), then come back to this tab and press the button.</p>
+    <p class="err" id="vErr"></p>
+    <button class="primary" id="vGo" style="width:100%">I've verified my email</button> <button class="ghost" id="vResend" style="width:100%;margin-top:8px">Send the email again</button> <button class="ghost" id="vOut" style="width:100%;margin-top:8px">Sign out</button>
+    <p class="ok" id="vOk"></p>
+   </div>
+   <div id="setupView" class="hide">
+    <h2>Set up your profile</h2>
+    <p class="sm">Your email is verified. Pick a nickname (not your real name or email) and your age group. You can't change your age group later.</p>
+    <input type="text" id="sName" placeholder="Nickname" maxlength="30" autocomplete="off">
+    <div class="ages">
+     <div class="sec" style="margin:6px 0">Your age</div>
+     <label class="chk"><input type="checkbox" id="age13"> I am 13 or older</label> <label class="chk"><input type="radio" name="age" value="minor"> I am 13 to 17</label> <label class="chk"><input type="radio" name="age" value="adult"> I am 18 or older</label>
+    </div>
+    <p class="err" id="sErr"></p>
+    <button class="primary" id="sGo" style="width:100%">Save and continue</button> <button class="ghost" id="sOut" style="width:100%;margin-top:8px">Sign out</button>
+   </div>
+   <div id="peopleView" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="me">
+     <span id="meLabel"></span><button class="ghost" id="lOut" style="padding:4px 10px;font-size:13px">Sign out</button>
+    </div>
+    <p class="sm" id="groupInfo" style="margin:-6px 0 10px"></p>
+    <div id="invWrap" class="hide">
+     <div class="sec">Invites for you</div>
+     <div id="invList"></div>
+    </div>
+    <div class="sec">Your people</div>
+    <div id="people"></div>
+    <div class="add">
+     <input type="text" id="pName" placeholder="Their name" maxlength="30" autocomplete="off"> <input type="email" id="pEmail" placeholder="Their email" autocomplete="off">
+     <p class="err" id="pErr" style="margin:0 0 8px"></p>
+     <button class="primary" id="pAdd" style="width:100%">Add person</button>
+    </div>
+   </div>
+   <div class="themebar">
+    <div class="sec">
+     Theme: <span id="themeName">Original</span>
+    </div>
+    <div class="swatches" id="swatches"></div>
+    <div id="customPanel" class="hide cpanel">
+     <label>Main colour <input type="color" id="cPri" value="#7c3aed"></label> <label>Background <input type="color" id="cBg" value="#f2eeff"></label> <button type="button" class="ghost" id="cReset" style="padding:6px 12px;font-size:13px">Reset to Original</button>
+    </div>
+   </div>
+  </div>
+  <div class="card">
+   <div id="home">
+    <h1>sign in and connect
+     <br>
+     to a chat to use!</h1>
+    <p class="err" id="kickNote" style="margin:-8px 0 14px"></p>
+    <div class="btns">
+     <button class="primary" id="bCreate">Create a room</button><button class="ghost" id="bJoin">Connect to room</button>
+    </div>
+    <div class="how">
+     <h2>How to connect</h2>
+     <div class="cols">
+      <div class="step">
+       <h3>Start a chat</h3>
+       <ol>
+        <li>On the left, create an account and verify your email (one time).</li>
+        <li>First time only: pick a nickname and your age group.</li>
+        <li>Press <b>Create a room</b>, then use the round button next to a saved person to invite them.</li>
+       </ol>
+      </div>
+      <div class="step">
+       <h3>Join a chat</h3>
+       <ol>
+        <li>Sign in on the left.</li>
+        <li>Adults: press <b>Connect to room</b> and enter a code.</li>
+        <li>Under 18: join from an invite under <b>Invites for you</b>.</li>
+       </ol>
+      </div>
+     </div>
+     <div class="news">
+      <div>
+       <h3>What's new in ChatBox</h3>
+       <p>Read the update blog for new features, fixes and themes, and see what changed in each version.</p>
+      </div>
+      <a class="btn-link" href="https://github.com/epicrex2070-create/ChatBox-updates/tree/main" target="_blank" rel="noopener noreferrer">Read the update blog</a>
+     </div>
+     <p class="note">Under 18 and 18+ people are always kept in separate chats. Under 18 rooms are invite-only, private, and limited to 4 people. Every message has a Report button, and hosts can remove people for good.
+      <br>
+      ChatBox is for ages 13+. It is a small independent project without full moderation.
+      <br>
+      By using the site, you agree to COPPA (Children’s Online Privacy Protection Act) laws and child protection laws.
+      <br>
+      <br>
+      Special thanks to Jax (beta tester), Giggity (creator).</p>
+    </div>
+   </div>
+   <div id="createView" class="hide">
+    <h2>Create a room</h2>
+    <label class="label" for="cCode">Your custom room code</label>
+    <div class="row">
+     <input type="text" id="cCode" maxlength="24" autocomplete="off"><button class="ghost" id="rand" type="button">Random</button>
+    </div>
+    <p class="err" id="cErr"></p>
+    <div class="btns">
+     <button class="ghost" data-back>Back</button><button class="primary" id="cGo">Open chat</button>
+    </div>
+   </div>
+   <div id="joinView" class="hide">
+    <h2>connect to room code</h2>
+    <label class="label" for="jCode">Room code</label> <input type="text" id="jCode" maxlength="24" autocomplete="off" placeholder="Enter the code you were given">
+    <p class="err" id="jErr"></p>
+    <div class="btns">
+     <button class="ghost" data-back>Back</button><button class="primary" id="jGo">Connect</button>
+    </div>
+   </div>
+   <div id="chatView" class="hide">
+    <div class="top">
+     <div>
+      Room: <span class="code" id="roomLabel"></span> <span class="code" id="groupLabel" style="font-size:12px"></span>
+     </div>
+     <span style="display:flex;gap:8px"><button class="ghost hide" id="settingsBtn" style="padding:6px 14px;font-size:14px">Settings</button><button class="ghost" id="leave" style="padding:6px 14px;font-size:14px">Leave</button></span>
+    </div>
+    <div id="voiceBar" class="hide voice">
+     <div class="vtop">
+      <b>Voice chat <span class="code" style="font-size:12px">18+ only</span></b> <span class="vbtns"><button class="primary" id="vJoin" type="button">Join voice</button><button class="ghost hide" id="vMute" type="button">Mute</button><button class="ghost hide" id="vLeave" type="button">Leave voice</button></span>
+     </div>
+     <div class="vlist" id="vList"></div>
+     <p class="err" id="vErr" style="margin:6px 0 0;text-align:left"></p>
+     <div id="vAudio" class="hide"></div>
+    </div>
+    <div id="settingsPanel" class="hide set">
+     <div class="sec" style="margin-top:0">Host settings: people here</div>
+     <div id="members"></div>
+     <div class="sec">Reports</div>
+     <div id="reports"></div>
+    </div>
+    <p class="status" id="status">Connecting…</p>
+    <div class="box" id="box">
+     <div class="empty" id="empty">No messages yet.</div>
+    </div>
+    <p class="err" id="modNote" style="margin:0 0 8px;text-align:left"></p>
+    <form class="row" id="form">
+     <input type="text" id="msg" placeholder="Type a message…" autocomplete="off" maxlength="500"><button class="primary" type="submit">Send</button>
+    </form>
+    <p class="safe">Stay safe: never share personal info or agree to meet anyone. If something feels wrong, press Report and tell a trusted adult.</p>
+   </div>
+  </div>
+  <script type="module" src="app.js"></script>
+ </body>
+</html>
