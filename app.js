@@ -526,3 +526,4 @@ async function boot(){
 
 }
 boot();
+window.__chatboxOK=true;
