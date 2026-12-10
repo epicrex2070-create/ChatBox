@@ -1,0 +1,447 @@
+const FB_CFG={apiKey:"AIzaSyDpq2UamrdX7GnsN563X-hkeb9wStWSlMs",authDomain:"chatbox-9d185.firebaseapp.com",projectId:"chatbox-9d185",storageBucket:"chatbox-9d185.firebasestorage.app",messagingSenderId:"1047428105896",appId:"1:1047428105896:web:6d94ea82627a300a05249d"};
+const $=id=>document.getElementById(id);
+const views=['home','createView','joinView','chatView'];
+const show=v=>views.forEach(x=>$(x).classList.toggle('hide',x!==v));
+let GROUP='minor';const myGroup=()=>GROUP;
+const CAP=4,GL={minor:'Under 18',adult:'18+'};
+const clean=s=>s.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');
+const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
+const okEmail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+const fmt=l=>l.startsWith('it ')?l:'it looks like it shares '+l;
+/* ---------- automod ---------- */
+const NUMW='(zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)';
+const RULES=[
+ ['age',[/\b(i\s*am|i'?m|im|am)\s+(only\s+|just\s+)?\d{1,2}\s*(y\/?o|yo|yrs?|years?[\s-]*old)\b/i,/\b\d{1,2}\s*(y\/?o|yo|yrs?\s*old|years?[\s-]*old)\b/i,/\b(i\s*am|i'?m|im)\s+(only\s+|just\s+)?\d{1,2}\s*[.!,]?\s*$/i,/\b(my\s+age\s+is|age\s*[:=]\s*\d|turning\s+\d{1,2}|just\s+turned\s+\d{1,2})/i,new RegExp("\\b(i\\s*am|i'?m|im)\\s+(only\\s+|just\\s+)?"+NUMW+"[\\s-]*(\\w+\\s+)?(years?[\\s-]*old|y\\/?o)\\b","i"),/\b(born\s+(in|on)\s+(19|20)\d\d|my\s+birthday\s+is|my\s+dob|date\s+of\s+birth)\b/i,/\b(i'?m|i\s*am|im)\s+in\s+(the\s+)?\w+\s+grade\b|\bgrade\s+\d{1,2}\b/i],'their age or birthday'],
+ ['location',[/\b(i\s+live\s+(in|at|on|near)|i'?m\s+from|i\s*am\s+from|im\s+from|i\s+stay\s+(in|at)|i\s+reside|my\s+(address|zip|zipcode|city|town|state|street|neighborhood|house)\b|my\s+school\s+is|i\s+go\s+to\s+.{0,30}(school|academy|college|university|high))/i,/\b\d{1,5}\s+(\w+\s+){1,3}(street|st|avenue|ave|road|rd|lane|ln|drive|dr|court|ct|blvd|boulevard|way|circle|cir|terrace|place|pl)\b\.?/i,/\b\d{5}(-\d{4})?\b(?=\s*$|\s+[A-Z]{2}\b)/,/\b(near|by)\s+(my|the)\s+(school|house|home)\b/i],'a location or address'],
+ ['phone',[/(?:\+?\d[\s().\-]*){10,}/,new RegExp("\\b"+NUMW+"(\\W+"+NUMW+"){6,}\\b","i")],'a phone number'],
+ ['email',[/[^\s@]+@[^\s@]+\.[a-z]{2,}/i,/\w@\w/,/(\bat|@)\s*(gmail|googlemail|yahoo|hotmail|outlook|icloud|aol|proton(mail)?|live|msn|me)\b/i,/\b(gmail|googlemail|yahoo|hotmail|outlook|icloud|aol|protonmail)\s*(\.|dot|\(dot\)|com\b)/i,/\w+atgmail|\w+atyahoo|\w+athotmail|\w+atoutlook|\w+aticloud/i,/\b\w+\s*(\(at\)|\[at\]|\sat\s)\s*\w+\s*(\(dot\)|\[dot\]|\sdot\s)\s*(com|net|org|edu|io)\b/i],'an email address'],
+ ['social',[/@[a-z0-9_.]{3,}/i,/\b(snap(chat)?|insta(gram)?|tiktok|discord|kik|whatsapp|telegram|facebook|fb|twitter|roblox|steam)\b[^.\n]{0,20}(is|:|=|-|@)\s*\S+/i],'a social media username'],
+ ['ids',[/\b\d{3}[-\s]?\d{2}[-\s]?\d{4}\b/,/\b(?:\d[ -]?){13,19}\b/,/\b(password|passcode|pin)\s*(is|:|=)\s*\S+/i],'private ID, card or password details'],
+];
+function automod(text){
+ const flat=text.replace(/[\u200b-\u200f\u2060]/g,'');
+ for(const [,res,label] of RULES) for(const r of res) if(r.test(flat)) return label;
+ return null;
+}
+/* stricter rules, used in under 18 rooms */
+const STRICT=[
+ ['it contains a link',[/https?:\/\//i,/\bwww\./i,/\b[a-z0-9-]+\.(com|net|org|io|gg|co|me|tv|ly|xyz|app|dev|edu|gov)\b/i,/discord\.gg|bit\.ly|tinyurl/i]],
+ ['it asks to move the chat somewhere else',[/\b(add|dm|text|call|message|msg)\s+me\b/i,/\bhit\s+me\s+up\b/i,/\bmy\s+(number|snap|insta|discord|kik|tiktok|telegram|whatsapp)\b/i,/\bwhat'?s?\s+(is\s+)?your\s+(number|snap|insta|discord|kik|tiktok|address|school)\b/i,/\bgive\s+me\s+your\b/i,/\bprivate\s+chat\b/i,/\bvideo\s*call\b/i,/\bfacetime\b/i]],
+ ['it asks to keep a secret',[/\b(keep|our)\s+(this|it|that)?\s*(a\s+)?secret\b/i,/\bdon'?t\s+tell\s+(your\s+)?(mom|dad|mum|parents?|anyone|anybody|teacher)\b/i,/\bdelete\s+(this|the)\s+(chat|messages?)\b/i,/\b(secret\s+between\s+us|just\s+between\s+us)\b/i]],
+ ['it asks to meet up or for personal details',[/\b(meet|meeting)\s+(up|me|you|irl)\b/i,/\bmeet\s+in\s+person\b/i,/\bcome\s+(over|to\s+my)\b/i,/\bare\s+you\s+(home\s+)?alone\b/i,/\bhow\s+old\s+are\s+you\b/i,/\bwhat'?s?\s+your\s+age\b/i,/\ba\/s\/l\b|\basl\b/i,/\bwhere\s+do\s+you\s+live\b/i,/\bsend\s+(me\s+)?(a\s+)?(pic|pics|photo|photos|selfie|nudes?)\b/i,/\bwhat\s+are\s+you\s+wearing\b/i]],
+];
+const BAD=/\b(f+u+c*k+\w*|sh+i+t+\w*|bitch\w*|ass|asses|asshole\w*|dickhead|cunt\w*|bastard\w*|slut\w*|whore\w*|nigg\w*|fagg?\w*|retard\w*|porn\w*|sex|sexy|nude\w*|naked|horny|kys|kill\s+yourself|rape\w*|pussy|penis|vagina|boob\w*)\b/;
+const norm=t=>t.toLowerCase().replace(/[@4]/g,'a').replace(/3/g,'e').replace(/[1!|]/g,'i').replace(/0/g,'o').replace(/[$5]/g,'s').replace(/[^a-z\s]/g,'').replace(/(.)\1{2,}/g,'$1$1');
+function strictMod(text){
+ const flat=text.replace(/[\u200b-\u200f\u2060]/g,'');
+ for(const [label,res] of STRICT) for(const r of res) if(r.test(flat)) return label;
+ const joined=flat.replace(/\b(?:[a-z0-9][\s.\-_]){2,}[a-z0-9]\b/gi,m=>m.replace(/[\s.\-_]/g,''));
+ if(BAD.test(norm(flat))||BAD.test(norm(joined))||BAD.test(flat.toLowerCase())) return 'it uses inappropriate language';
+ return null;
+}
+const modReason=t=>automod(t)||(myGroup()==='minor'?strictMod(t):null);
+function badName(n,email){
+ const raw=n.toLowerCase(),x=raw.replace(/[^a-z0-9@.]/g,'');
+ if(email){const e=email.toLowerCase();if(x===e||x===e.split('@')[0]||x.includes(e)||x.includes(e.split('@')[0])&&e.split('@')[0].length>=5)return true}
+ if(/@/.test(raw)||/\w\.\w/.test(raw))return true;
+ if(/(gmail|googlemail|yahoo|hotmail|outlook|icloud|aol|protonmail|msn)/.test(x))return true;
+ if(/\w+(at|@)\w*\.(c|co|com|net|org|edu|io|me)\b/.test(x)||/(dotcom|dotnet|dotorg)/.test(x))return true;
+ if(/(19[3-9]\d|20[0-2]\d)/.test(x))return true;
+ if(/\d{5,}/.test(x))return true;
+ return !!automod(n)||(BAD.test(norm(n)));
+}
+
+const TK=['bg','surf','soft','soft2','line','line2','ink','acc','pri','prih','onpri','mut','mut2','mut3','dis','err','okc'];
+const T=(id,name,dark,a)=>({id,name,dark,v:Object.fromEntries(TK.map((k,i)=>[k,a[i]]))});
+//        bg        surf      soft      soft2     line      line2     ink       acc       pri       prih      onpri  mut       mut2      mut3      dis       err       okc
+const THEMES=[
+ {id:'original',name:'Original',dark:false,v:{}},
+ T('purple-black','Purple & Black',true, ['#0b0912','#15101f','#1d1730','#261d3d','#33284f','#4a3a78','#f1ecff','#b794ff','#7c3aed','#6d28d9','#ffffff','#c4b8e6','#ab9ed0','#9486bb','#3a3050','#ff9a9a','#6ee7a0']),
+ T('red-green','Red & Green',false,      ['#eef7ef','#ffffff','#f5fbf6','#e3f2e6','#cfe6d4','#a9d3b1','#1b2e20','#1b7a3a','#c62828','#a61f1f','#ffffff','#3b6a47','#4f7a5a','#5c8567','#cfe3d3','#c0262d','#12804a']),
+ T('forest','Forest',false,              ['#e9f5ee','#ffffff','#f3faf6','#dff0e6','#cbe5d4','#a3cdb4','#11301f','#1f7a4d','#1f7a4d','#17603c','#ffffff','#2f6a4a','#467a5d','#5c8a72','#c9e0d2','#c0262d','#12804a']),
+ T('sunset','Sunset',false,              ['#fff1e8','#ffffff','#fff8f3','#ffe6d6','#fbd8c3','#f1b999','#3a1c10','#c2410c','#d9480f','#b83b0a','#ffffff','#8a4a2e','#9a5a3e','#a8694b','#f0d6c6','#b42318','#12804a']),
+ T('ocean','Ocean',false,                ['#e6f6f7','#ffffff','#f1fafb','#d9f0f2','#c3e5e8','#9fd2d7','#0c3338','#0e7c86','#0e7c86','#0a6169','#ffffff','#2d6a71','#437d84','#5a8e94','#c3e3e6','#c0262d','#12804a']),
+ T('bubblegum','Bubblegum',false,        ['#ffeef5','#ffffff','#fff7fa','#ffe0ec','#fbcfe0','#f2a9c6','#3d1228','#c2255c','#c2255c','#a21c4b','#ffffff','#8c3a5e','#9d4f70','#ad6584','#f3d0de','#b42318','#12804a']),
+ T('lavender','Lavender',false,          ['#f2eeff','#ffffff','#f8f5ff','#e9e2ff','#ddd3fa','#c3b4f0','#25164d','#6d4ad8','#6d4ad8','#5738b8','#ffffff','#5a4a94','#6d5ca6','#8173b4','#dcd3f5','#c0262d','#12804a']),
+ T('black-white','Black & White',true,   ['#0c0c0d','#17171a','#1f1f23','#2a2a2f','#34343b','#4a4a52','#f2f2f2','#e6e6e6','#f2f2f2','#d8d8d8','#111111','#bdbdc4','#a5a5ad','#8e8e97','#3a3a41','#ff9a9a','#6ee7a0']),
+ T('midnight','Midnight',true,           ['#080e20','#101934','#162145','#1d2b57','#2a3a72','#3b4f94','#e8edff','#9db0ff','#4a63e7','#3a52d1','#ffffff','#aab7e8','#94a3d9','#8393c9','#2c3a6b','#ff9a9a','#6ee7a0']),
+ T('crimson-black','Crimson & Black',true,['#0e0808','#1a1010','#241616','#2f1c1c','#432727','#5c3636','#fbeaea','#ff8a8a','#c62828','#a61f1f','#ffffff','#e0b4b4','#c99a9a','#b58383','#3d2525','#ffb3b3','#6ee7a0']),
+];
+function applyTheme(id,save){
+ const t=id==='custom'?customTheme():(THEMES.find(x=>x.id===id)||THEMES[0]),r=document.documentElement.style;
+ TK.forEach(k=>r.removeProperty('--'+k));
+ TK.forEach(k=>{if(t.v[k])r.setProperty('--'+k,t.v[k])});
+ r.colorScheme=t.dark?'dark':'light';
+ const nm=document.getElementById('themeName');if(nm)nm.textContent=t.name;
+ document.querySelectorAll('.sw').forEach(b=>{const on=b.dataset.id===t.id;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+ if(save){try{localStorage.setItem('tw-theme',t.id)}catch(e){}}
+}
+(function(){
+ const box=document.getElementById('swatches');
+ THEMES.forEach(t=>{
+  const v=t.id==='original'?{pri:'#1f6bff',acc:'#1f6bff',surf:'#ffffff'}:t.v;
+  const b=document.createElement('button');b.type='button';b.className='sw';b.dataset.id=t.id;b.title=t.name;b.setAttribute('aria-label',t.name+' theme');
+  b.style.background='linear-gradient(135deg,'+v.pri+' 50%,'+(t.id==='original'?'#ffffff':v.bg)+' 50%)';
+  b.onclick=()=>{applyTheme(t.id,true);document.getElementById('customPanel').classList.add('hide')};box.append(b)});
+ let s='original';try{s=localStorage.getItem('tw-theme')||'original'}catch(e){}
+ applyTheme(s,false);
+})();
+
+const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const x=hx(a),y=hx(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
+const lum=c=>{const [r,g,b]=hx(c).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
+const ratio=(a,b)=>{const l1=lum(a),l2=lum(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};
+function customTheme(){
+ let s={};try{s=JSON.parse(localStorage.getItem('tw-custom'))||{}}catch(e){}
+ const pri=s.pri||'#7c3aed',bg=s.bg||'#f2eeff',dark=lum(bg)<.25;
+ const W='#ffffff',K='#000000';
+ let v;
+ if(!dark){
+  let acc=pri;for(let i=0;i<12&&ratio(acc,W)<4.5;i++)acc=mix(acc,K,.15);
+  const ink=mix(pri,K,.78);
+  v={bg,surf:W,soft:mix(bg,W,.6),soft2:mix(bg,pri,.06),line:mix(bg,pri,.18),line2:mix(bg,pri,.3),ink,acc,pri,prih:mix(pri,K,.2),
+     onpri:ratio(pri,W)>=3?W:K,mut:mix(ink,W,.3),mut2:mix(ink,W,.4),mut3:mix(ink,W,.5),dis:mix(bg,pri,.25),err:'#c0262d',okc:'#12804a'};
+ }else{
+  const acc=(()=>{let a=pri;for(let i=0;i<12&&ratio(a,mix(bg,W,.06))<4.5;i++)a=mix(a,W,.2);return a})();
+  v={bg,surf:mix(bg,W,.07),soft:mix(bg,W,.12),soft2:mix(bg,W,.17),line:mix(bg,W,.25),line2:mix(bg,W,.35),ink:mix(pri,W,.9),acc,pri,prih:mix(pri,K,.2),
+     onpri:ratio(pri,W)>=3?W:K,mut:mix(pri,W,.7),mut2:mix(pri,W,.6),mut3:mix(pri,W,.5),dis:mix(bg,W,.28),err:'#ff9a9a',okc:'#6ee7a0'};
+ }
+ return {id:'custom',name:'Custom',dark,v};
+}
+(function(){
+ const box=document.getElementById('swatches'),b=document.createElement('button');
+ b.type='button';b.className='sw custom';b.dataset.id='custom';b.title='Custom colours';b.setAttribute('aria-label','Custom theme');
+ b.onclick=()=>{applyTheme('custom',true);document.getElementById('customPanel').classList.remove('hide')};box.append(b);
+ let s={};try{s=JSON.parse(localStorage.getItem('tw-custom'))||{}}catch(e){}
+ const P=document.getElementById('cPri'),B=document.getElementById('cBg');
+ if(s.pri)P.value=s.pri;if(s.bg)B.value=s.bg;
+ const upd=()=>{try{localStorage.setItem('tw-custom',JSON.stringify({pri:P.value,bg:B.value}))}catch(e){}applyTheme('custom',true)};
+ P.oninput=upd;B.oninput=upd;
+ document.getElementById('cReset').onclick=()=>{document.getElementById('customPanel').classList.add('hide');applyTheme('original',true)};
+ let cur='original';try{cur=localStorage.getItem('tw-theme')||'original'}catch(e){}
+ if(cur==='custom'){document.getElementById('customPanel').classList.remove('hide');applyTheme('custom',false)}
+})();
+
+async function boot(){
+ let F;
+ /*LOAD*/
+ try{
+  const base='https://www.gstatic.com/firebasejs/10.14.1/';
+  const [a,b,c]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
+  F={...a,...b,...c};
+ }catch(e){$('lErr').textContent='Could not load Firebase. Check your internet connection, or turn off any ad blocker for this page.';$('lGo').disabled=true;return}
+ /*ENDLOAD*/
+ const app=F.initializeApp(FB_CFG),auth=F.getAuth(app),db=F.getFirestore(app);
+ let me=null,profile=null,people=[],invites=[],unsubUser=[];
+ let V=null;
+ let R=null,roomUnsubs=[],reportUnsub=null,hb=null,reports=[],seenMsgs=new Set();
+ const panels=['loginView','verifyView','setupView','peopleView'];
+ const panel=p=>panels.forEach(x=>$(x).classList.toggle('hide',x!==p));
+ const authErr=x=>{const c=(x&&x.code)||'';
+  if(c==='auth/operation-not-allowed')return 'Email/Password sign-in is turned off. Turn it on in Firebase under Authentication > Sign-in method.';
+  if(c==='auth/invalid-email')return 'That email address does not look right.';
+  if(c==='auth/email-already-in-use')return 'That email already has an account. Press Sign in instead.';
+  if(c==='auth/weak-password')return 'Please use a stronger password (8 or more characters).';
+  if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')return 'Wrong email or password. New here? Press Create account.';
+  if(c==='auth/too-many-requests')return 'Too many tries right now. Please wait a while and try again.';
+  if(c==='auth/network-request-failed')return 'Network problem. Check your connection and try again.';
+  return 'Something went wrong ('+(c||'unknown')+'). Please try again.'};
+ function refreshHome(){const minor=!!profile&&profile.group==='minor';$('bJoin').classList.toggle('hide',minor);$('bCreate').textContent=minor?'Start a private room':'Create a room'}
+
+ /* ---------- sign in ---------- */
+ const busy=v=>{['lGo','lNew'].forEach(i=>$(i).disabled=v)};
+ const creds=()=>{const e=$('lEmail').value.trim().toLowerCase(),p=$('lPass').value;$('lErr').textContent='';$('lOk').textContent='';
+  if(!okEmail(e)){$('lErr').textContent='Please enter a valid email.';return null}
+  return{e,p}};
+ $('lGo').onclick=async()=>{const c=creds();if(!c)return;
+  if(!c.p){$('lErr').textContent='Please enter your password.';return}
+  busy(true);try{await F.signInWithEmailAndPassword(auth,c.e,c.p)}catch(x){$('lErr').textContent=authErr(x)}busy(false)};
+ $('lNew').onclick=async()=>{const c=creds();if(!c)return;
+  if(c.p.length<8){$('lErr').textContent='Please choose a password with 8 or more characters.';return}
+  busy(true);
+  try{const r=await F.createUserWithEmailAndPassword(auth,c.e,c.p);try{await F.sendEmailVerification(r.user)}catch(y){}}
+  catch(x){$('lErr').textContent=authErr(x)}busy(false)};
+ $('lForgot').onclick=async()=>{const c=creds();if(!c)return;
+  try{await F.sendPasswordResetEmail(auth,c.e)}catch(x){}
+  $('lOk').textContent='If an account exists for '+c.e+', a password reset link is on its way. Check spam too.'};
+ $('lPass').onkeydown=e=>{if(e.key==='Enter')$('lGo').click()};
+ $('vGo').onclick=async()=>{if(!me)return;$('vErr').textContent='';$('vOk').textContent='';
+  try{await me.reload();
+   if(me.emailVerified){await me.getIdToken(true);await afterAuth(me)}
+   else $('vErr').textContent='Not verified yet. Open the link in the email first, then press this button again.'}
+  catch(x){$('vErr').textContent=authErr(x)}};
+ $('vResend').onclick=async()=>{if(!me)return;$('vErr').textContent='';
+  try{await F.sendEmailVerification(me);$('vOk').textContent='Sent again. Check your inbox and spam.'}catch(x){$('vErr').textContent=authErr(x)}};
+ const signOutNow=()=>F.signOut(auth);
+ $('lOut').onclick=signOutNow;$('sOut').onclick=signOutNow;$('vOut').onclick=signOutNow;
+
+ /* ---------- profile ---------- */
+ $('sGo').onclick=async()=>{const n=$('sName').value.trim(),pick=document.querySelector('input[name=age]:checked');
+  if(!n){$('sErr').textContent='Please enter a nickname.';return}
+  if(badName(n,me.email)){$('sErr').textContent='Your nickname can\'t be your email or contain personal info.';return}
+  if(!$('age13').checked){$('sErr').textContent='ChatBox is for ages 13 and up. Please confirm you are 13 or older.';return}
+  if(!pick){$('sErr').textContent='Please choose your age group.';return}
+  const group=pick.value==='minor'?'minor':'adult',data={name:n,group,createdAt:Date.now()};
+  try{await F.setDoc(F.doc(db,'users',me.uid),data);profile=data;$('sErr').textContent='';startUser()}
+  catch(x){$('sErr').textContent='Could not save your profile. Check that the Firestore rules are published.'}};
+
+ F.onAuthStateChanged(auth,async u=>{
+  stopUser();me=u;profile=null;
+  if(!u){panel('loginView');refreshHome();return}
+  await afterAuth(u)});
+ async function afterAuth(u){
+  if(!u.emailVerified){$('vEmail').textContent=u.email;$('vErr').textContent='';panel('verifyView');return}
+  try{const s=await F.getDoc(F.doc(db,'users',u.uid));profile=s.exists()?s.data():null}
+  catch(e){panel('loginView');$('lErr').textContent='Signed in, but your profile could not be read. Check that the Firestore rules are published.';return}
+  if(!profile){panel('setupView');return}
+  startUser()}
+
+ function startUser(){
+  GROUP=profile.group;
+  $('meLabel').textContent=profile.name+' · '+me.email;
+  $('groupInfo').textContent='Group: '+GL[profile.group]+'. You can only chat with people in your group.';
+  panel('peopleView');refreshHome();
+  unsubUser.push(F.onSnapshot(F.collection(db,'users',me.uid,'people'),s=>{people=s.docs.map(d=>({id:d.id,...d.data()}));renderPeople()},()=>{}));
+  unsubUser.push(F.onSnapshot(F.query(F.collection(db,'invites'),F.where('toEmail','==',me.email.toLowerCase()),F.where('group','==',profile.group)),
+   s=>{invites=s.docs.map(d=>({id:d.id,...d.data()})).filter(i=>Date.now()-i.at<1800000);renderInvites()},()=>{}));
+  renderPeople();renderInvites()}
+ function stopUser(){GROUP='minor';unsubUser.forEach(f=>f());unsubUser=[];leaveRoom();people=[];invites=[]}
+
+ /* ---------- saved people & invites ---------- */
+ $('pAdd').onclick=async()=>{const n=$('pName').value.trim(),e=$('pEmail').value.trim().toLowerCase();
+  if(!n){$('pErr').textContent='Enter their name.';return}
+  if(badName(n,e)){$('pErr').textContent='Names can\'t be an email or contain personal info.';return}
+  if(!okEmail(e)){$('pErr').textContent='Enter a valid email.';return}
+  if(e===me.email.toLowerCase()){$('pErr').textContent="That's you!";return}
+  if(people.some(p=>p.email===e)){$('pErr').textContent='Already added.';return}
+  try{await F.addDoc(F.collection(db,'users',me.uid,'people'),{name:n,email:e});$('pName').value=$('pEmail').value='';$('pErr').textContent=''}
+  catch(x){$('pErr').textContent='Could not save. Try again.'}};
+ function renderPeople(){
+  if(!me)return;
+  const box=$('people');box.innerHTML='';
+  const old=$('needRoom');if(old)old.remove();
+  if(!R)box.insertAdjacentHTML('beforebegin','<p class="sm" id="needRoom">Open or join a room to invite people.</p>');
+  if(!people.length){box.innerHTML='<p class="sm">No one yet. Add a person below.</p>';return}
+  people.forEach(p=>{
+   const d=document.createElement('div');d.className='person';
+   const nm=document.createElement('div');nm.className='nm';
+   const b=document.createElement('b');b.textContent=p.name;const sm=document.createElement('small');sm.textContent=p.email;nm.append(b,sm);
+   const btn=document.createElement('button');btn.className='logo';btn.textContent=p.name[0].toUpperCase();btn.title='Invite '+p.name;
+   if(!R){btn.disabled=true;btn.title='Join or create a room first'}
+   btn.onclick=()=>invite(p,btn);
+   const x=document.createElement('button');x.className='x';x.textContent='×';x.title='Remove';
+   x.onclick=()=>F.deleteDoc(F.doc(db,'users',me.uid,'people',p.id)).catch(()=>{});
+   d.append(btn,nm,x);box.append(d)})}
+ async function invite(p,btn){
+  if(!R)return;
+  try{await F.addDoc(F.collection(db,'invites'),{toEmail:p.email.toLowerCase(),fromUid:me.uid,fromName:profile.name,code:R.code,group:profile.group,at:Date.now()});
+   btn.className='logo sent';btn.textContent='Invited ✓'}
+  catch(x){btn.textContent='!';btn.title='Could not send, try again'}}
+ function renderInvites(){
+  $('invWrap').classList.toggle('hide',!invites.length);
+  const box=$('invList');box.innerHTML='';
+  invites.forEach(i=>{
+   const known=people.find(p=>p.email===i.toEmail);
+   const d=document.createElement('div');d.className='person';
+   const nm=document.createElement('div');nm.className='nm';
+   const b=document.createElement('b');b.textContent=String(i.fromName||'Someone').slice(0,30);const sm=document.createElement('small');sm.textContent='invited you to chat';nm.append(b,sm);
+   const j=document.createElement('button');j.className='logo join';j.textContent='Join';
+   j.onclick=()=>{F.deleteDoc(F.doc(db,'invites',i.id)).catch(()=>{});enter(String(i.code))};
+   const dn=document.createElement('button');dn.className='x';dn.textContent='Decline';dn.style.cssText='font-size:13px;font-weight:600;color:var(--err);border:2px solid var(--err);border-radius:10px;padding:6px 10px;background:var(--surf)';
+   dn.onclick=()=>F.deleteDoc(F.doc(db,'invites',i.id)).catch(()=>{});
+   d.append(j,nm,dn);box.append(d)})}
+
+ /* ---------- home buttons ---------- */
+ const homeNote=m=>{$('kickNote').textContent=m||''};
+ $('bCreate').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
+  if(profile.group==='minor'){enter(rnd(16));return}
+  $('cCode').value=rnd(6);$('cErr').textContent='';show('createView')};
+ $('bJoin').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
+  $('jCode').value='';$('jErr').textContent='';show('joinView');$('jCode').focus()};
+ document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('home'));
+ $('rand').onclick=()=>$('cCode').value=rnd(6);
+ $('cGo').onclick=()=>{const c=clean($('cCode').value);if(c.length<3){$('cErr').textContent='Use at least 3 letters or numbers.';return}enter(c)};
+ $('jGo').onclick=()=>{const c=clean($('jCode').value);if(!c){$('jErr').textContent='Please enter a room code.';return}enter(c)};
+ $('jCode').onkeydown=e=>{if(e.key==='Enter')$('jGo').click()};
+ $('cCode').onkeydown=e=>{if(e.key==='Enter')$('cGo').click()};
+
+ /* ---------- rooms ---------- */
+ const fresh=m=>m&&Date.now()-(m.seen||0)<70000;
+ const beat=()=>{if(!R)return;F.setDoc(F.doc(R.ref,'members',me.uid),{name:profile.name,seen:Date.now()}).catch(()=>{});renderMembers()};
+ async function enter(code){
+  if(!me||!profile)return;
+  leaveRoom();
+  const id=profile.group+'_'+code,ref=F.doc(db,'rooms',id),minor=profile.group==='minor';
+  try{
+   const s=await F.getDoc(ref);
+   if(s.exists()){if((s.data().banned||[]).includes(me.uid)){show('home');homeNote('You were removed from that room and cannot rejoin.');return}}
+   else await F.setDoc(ref,{hostUid:me.uid,banned:[],createdAt:Date.now()});
+   if(minor){const ms=await F.getDocs(F.collection(ref,'members'));
+    if(ms.docs.filter(d=>d.id!==me.uid&&fresh(d.data())).length>=CAP){show('home');homeNote('That room is full (under 18 rooms hold up to '+CAP+' people).');return}}
+  }catch(e){show('home');homeNote('Could not open the room. Check your connection, and that the Firestore rules are published.');return}
+  R={id,code,ref,host:false,members:{},data:null};seenMsgs=new Set();reports=[];
+  $('roomLabel').textContent=minor?'Private room':code;
+  $('groupLabel').textContent=GL[profile.group]+' group';
+  $('box').innerHTML='<div class="empty" id="empty">No messages yet.'+(minor?' Invite a friend from the left panel.':' Share your room code so someone can join.')+'</div>';
+  $('modNote').textContent='';$('status').textContent='Connected as '+profile.name+'.';homeNote('');show('chatView');
+  beat();hb=setInterval(beat,25000);
+  roomUnsubs.push(F.onSnapshot(ref,s=>{
+   if(!R||!s.exists())return;const d=s.data();
+   if((d.banned||[]).includes(me.uid)){leaveRoom('You were removed from the room by the host.');return}
+   R.data=d;const host=d.hostUid===me.uid;
+   if(host!==R.host){R.host=host;watchReports()}
+   updateSettings()},()=>leaveRoom('Lost access to the room.')));
+  roomUnsubs.push(F.onSnapshot(F.collection(ref,'members'),s=>{if(!R)return;R.members={};s.docs.forEach(d=>{R.members[d.id]=d.data()});renderMembers()},()=>{}));
+  roomUnsubs.push(F.onSnapshot(F.query(F.collection(ref,'messages'),F.orderBy('ts'),F.limitToLast(100)),s=>{
+   s.docChanges().forEach(ch=>{
+    if(ch.type!=='added'||seenMsgs.has(ch.doc.id))return;seenMsgs.add(ch.doc.id);
+    const m=ch.doc.data(),mine=m.uid===me.uid,text=String(m.text||'').slice(0,500);
+    const n=(m.name&&!badName(String(m.name)))?String(m.name):'Anonymous';
+    if(!mine&&modReason(text)){add('Message hidden by automod.',false,n,{hidden:true});return}
+    add(text,mine,n,{uid:m.uid})})},()=>{$('status').textContent='Could not load messages.'}));
+  R.voice={};
+  if(profile.group==='adult')roomUnsubs.push(F.onSnapshot(F.collection(ref,'voice'),s=>{if(!R)return;R.voice={};s.docs.forEach(d=>{R.voice[d.id]=d.data()});
+   if(V)Object.keys(V.pcs).forEach(id=>{if(!vfresh(R.voice[id]))vClosePeer(id)});vUI()},()=>{}));
+  vErr('');vUI();
+  $('msg').focus();renderPeople()}
+
+ /* ---------- voice chat (18+ rooms only) ---------- */
+ const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+ const VCAP=6,vfresh=m=>m&&Date.now()-(m.at||0)<45000;
+ function vUI(){
+  const ok=!!profile&&profile.group==='adult'&&!!R;
+  $('voiceBar').classList.toggle('hide',!ok);if(!ok)return;
+  $('vJoin').classList.toggle('hide',!!V);$('vMute').classList.toggle('hide',!V);$('vLeave').classList.toggle('hide',!V);
+  $('vMute').textContent=V&&V.muted?'Unmute':'Mute';
+  const l=$('vList');l.innerHTML='';
+  const ids=Object.keys(R.voice||{}).filter(id=>vfresh(R.voice[id]));
+  if(!ids.length){l.textContent='No one is in voice yet.';return}
+  ids.forEach(id=>{const s=document.createElement('span');s.textContent=(R.voice[id].name||'Someone')+(id===me.uid?' (you)':'');l.append(s)});
+ }
+ const vErr=t=>{$('vErr').textContent=t||'';};
+ function vSend(ref,to,type,data){return F.addDoc(F.collection(ref,'signals'),{from:me.uid,to,type,data:JSON.stringify(data),at:Date.now()}).catch(()=>{})}
+ function vClosePeer(id){
+  const pc=V&&V.pcs[id];if(pc){pc.onicecandidate=pc.ontrack=pc.onconnectionstatechange=null;try{pc.close()}catch(e){}delete V.pcs[id]}
+  const a=document.getElementById('va-'+id);if(a)a.remove();if(V)delete V.pend[id]}
+ function vPeer(id){
+  if(V.pcs[id])return V.pcs[id];
+  const ref=R.ref,pc=new RTCPeerConnection(ICE);V.pcs[id]=pc;V.pend[id]=[];
+  V.stream.getTracks().forEach(t=>pc.addTrack(t,V.stream));
+  pc.onicecandidate=e=>{if(e.candidate)vSend(ref,id,'ice',e.candidate.toJSON())};
+  pc.ontrack=e=>{let a=document.getElementById('va-'+id);if(!a){a=document.createElement('audio');a.id='va-'+id;a.autoplay=true;$('vAudio').append(a)}a.srcObject=e.streams[0];a.play&&a.play().catch(()=>{})};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){const n=(R&&R.voice&&R.voice[id]&&R.voice[id].name)||'someone';vErr('Could not connect voice with '+n+'. Their network or yours may block voice calls.');vClosePeer(id)}};
+  return pc}
+ async function vHandle(d){
+  if(!V||Date.now()-(d.at||0)>60000)return;
+  let data;try{data=JSON.parse(d.data)}catch(e){return}
+  const from=d.from,ref=R.ref;
+  try{
+   if(d.type==='offer'){
+    vClosePeer(from);const pc=vPeer(from);await pc.setRemoteDescription(data);
+    (V.pend[from]||[]).splice(0).forEach(c=>pc.addIceCandidate(c).catch(()=>{}));
+    const ans=await pc.createAnswer();await pc.setLocalDescription(ans);await vSend(ref,from,'answer',pc.localDescription.toJSON())}
+   else if(d.type==='answer'){const pc=V.pcs[from];if(pc&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(data);(V.pend[from]||[]).splice(0).forEach(c=>pc.addIceCandidate(c).catch(()=>{}))}}
+   else if(d.type==='ice'){const pc=V.pcs[from];if(pc&&pc.remoteDescription)pc.addIceCandidate(data).catch(()=>{});else if(V.pend[from])V.pend[from].push(data)}
+  }catch(e){}}
+ async function startVoice(){
+  if(V||!R||!profile||profile.group!=='adult')return;
+  vErr('');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection){vErr('This browser cannot do voice calls.');return}
+  const others=Object.keys(R.voice||{}).filter(id=>id!==me.uid&&vfresh(R.voice[id]));
+  if(others.length>=VCAP-1){vErr('Voice is full (up to '+VCAP+' people).');return}
+  $('vJoin').disabled=true;
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){$('vJoin').disabled=false;
+   vErr(e&&e.name==='NotFoundError'?'No microphone was found.':(window.top!==window?'Voice cannot use the microphone while ChatBox is shown inside Canva. It needs to be hosted on its own web address (for example itch.io, GitHub Pages or Netlify).':'The microphone was blocked. Allow it for this site in your browser settings, then try again.'));return}
+  $('vJoin').disabled=false;
+  if(!R){stream.getTracks().forEach(t=>t.stop());return}
+  const ref=R.ref,vref=F.doc(ref,'voice',me.uid);
+  V={stream,pcs:{},pend:{},muted:false,hb:null,unsubs:[],vref};const v0=V;
+  const beatV=()=>{F.setDoc(vref,{name:profile.name,at:Date.now()}).catch(()=>{vErr('Voice is not set up in the database yet. The owner needs to add the voice rules in Firebase (Firestore, Rules), then publish.');if(V===v0)stopVoice(true)});
+   if(R&&R.voice)Object.keys(V.pcs).forEach(id=>{if(!vfresh(R.voice[id]))vClosePeer(id)})};
+  await beatV();V.hb=setInterval(beatV,15000);
+  V.unsubs.push(F.onSnapshot(F.query(F.collection(ref,'signals'),F.where('to','==',me.uid)),s=>{
+   s.docChanges().forEach(ch=>{if(ch.type!=='added')return;
+    F.deleteDoc(F.doc(ref,'signals',ch.doc.id)).catch(()=>{});vHandle(ch.doc.data())})},()=>{vErr('Voice could not start: the database refused it. The owner needs to add the voice rules in Firebase, then publish.')}));
+  for(const id of others){
+   try{const pc=vPeer(id),off=await pc.createOffer();await pc.setLocalDescription(off);await vSend(ref,id,'offer',pc.localDescription.toJSON())}catch(e){}}
+  vUI()}
+ function stopVoice(keep){
+  if(!V)return;const v=V;
+  clearInterval(v.hb);v.unsubs.forEach(f=>f());Object.keys(v.pcs).forEach(vClosePeer);
+  v.stream.getTracks().forEach(t=>t.stop());F.deleteDoc(v.vref).catch(()=>{});
+  V=null;$('vAudio').innerHTML='';if(!keep)vErr('');vUI()}
+ $('vJoin').onclick=startVoice;$('vLeave').onclick=stopVoice;
+ $('vMute').onclick=()=>{if(!V)return;V.muted=!V.muted;V.stream.getAudioTracks().forEach(t=>t.enabled=!V.muted);vUI()};
+ function watchReports(){
+  if(reportUnsub){reportUnsub();reportUnsub=null}
+  if(R&&R.host)reportUnsub=F.onSnapshot(F.collection(R.ref,'reports'),s=>{reports=s.docs.map(d=>({id:d.id,...d.data()}));updateSettings()},()=>{});
+  else reports=[]}
+ function leaveRoom(msg){
+  stopVoice();clearInterval(hb);hb=null;roomUnsubs.forEach(f=>f());roomUnsubs=[];if(reportUnsub){reportUnsub();reportUnsub=null}
+  if(R&&me)F.deleteDoc(F.doc(R.ref,'members',me.uid)).catch(()=>{});
+  const was=!!R;R=null;reports=[];
+  $('settingsBtn').classList.add('hide');$('settingsPanel').classList.add('hide');
+  if(was||msg!==undefined)show('home');
+  homeNote(msg||'');renderPeople()}
+ $('leave').onclick=()=>leaveRoom();
+ function add(text,mine,name,o){
+  o=o||{};
+  const em=$('empty');if(em)em.remove();
+  const d=document.createElement('div');d.className='m '+(mine?'you':'them');
+  const h=document.createElement('div');h.className='mh';
+  const b=document.createElement('b');b.textContent=mine?name+' (you)':name;h.append(b);
+  if(!mine&&!o.hidden&&o.uid){const r=document.createElement('button');r.className='rep';r.textContent='Report';
+   r.onclick=()=>{if(!R)return;F.addDoc(F.collection(R.ref,'reports'),{reporterUid:me.uid,targetUid:o.uid,targetName:name.slice(0,30),text:text.slice(0,200),at:Date.now()}).catch(()=>{});
+    d.innerHTML='';const s=document.createElement('i');s.textContent='You reported this message. The host has been told.';d.append(s)};
+   h.append(r)}
+  const t=document.createElement('span');t.textContent=text;if(o.hidden){d.style.opacity='.6';t.style.fontStyle='italic'}
+  d.append(h,t);$('box').append(d);$('box').scrollTop=1e9}
+ $('form').onsubmit=async e=>{e.preventDefault();
+  const t=$('msg').value.trim();if(!t||!R)return;
+  const bad=modReason(t);
+  if(bad){$('modNote').textContent='Automod blocked your message: '+fmt(bad)+'. Please keep chats friendly and private.';return}
+  $('modNote').textContent='';$('msg').value='';
+  try{await F.addDoc(F.collection(R.ref,'messages'),{uid:me.uid,name:profile.name,text:t,ts:F.serverTimestamp(),expireAt:F.Timestamp.fromMillis(Date.now()+7*864e5)})}
+  catch(x){$('status').textContent='Message failed to send. You may have been removed, or the connection dropped.'}};
+
+ /* ---------- host tools ---------- */
+ const memberList=()=>Object.keys(R?R.members:{}).filter(k=>k!==me.uid&&fresh(R.members[k])&&!(R.data&&(R.data.banned||[]).includes(k)));
+ function updateSettings(){
+  if(!R)return;
+  const sb=$('settingsBtn');sb.classList.toggle('hide',!R.host);
+  sb.textContent='Settings'+(reports.length?' ('+reports.length+')':'');sb.classList.toggle('alert',reports.length>0);
+  if(!R.host)$('settingsPanel').classList.add('hide');
+  renderMembers();renderReports()}
+ async function kickUid(uid){
+  try{await F.updateDoc(R.ref,{banned:F.arrayUnion(uid)});F.deleteDoc(F.doc(R.ref,'members',uid)).catch(()=>{})}
+  catch(x){$('modNote').textContent='Could not remove that person. Try again.'}}
+ async function makeHost(uid){try{await F.updateDoc(R.ref,{hostUid:uid})}catch(x){$('modNote').textContent='Could not hand over hosting.'}}
+ function renderMembers(){
+  const box=$('members');if(!box||!R||!R.host)return;box.innerHTML='';
+  const ids=memberList();
+  if(!ids.length){box.innerHTML='<small>No one else is here yet.</small>';return}
+  ids.forEach(id=>{
+   const r=document.createElement('div');r.className='mem';
+   const nm=document.createElement('span');nm.textContent=R.members[id].name||'Anonymous';
+   const acts=document.createElement('span');acts.className='acts';
+   const h=document.createElement('button');h.className='dis';h.textContent='Make host';h.onclick=()=>makeHost(id);
+   const k=document.createElement('button');k.className='kick';k.textContent='Kick';k.onclick=()=>kickUid(id);
+   acts.append(h,k);r.append(nm,acts);box.append(r)})}
+ function renderReports(){
+  const box=$('reports');if(!box||!R||!R.host)return;box.innerHTML='';
+  const list=reports.filter(rp=>!(R.data&&(R.data.banned||[]).includes(rp.targetUid)));
+  if(!list.length){box.innerHTML='<small>No reports.</small>';return}
+  list.forEach(rp=>{
+   const r=document.createElement('div');r.className='mem';
+   const tx=document.createElement('span');tx.textContent=rp.targetName+': “'+rp.text+'”';
+   const acts=document.createElement('span');acts.className='acts';
+   const k=document.createElement('button');k.className='kick';k.textContent='Kick';k.onclick=()=>kickUid(rp.targetUid);
+   const x=document.createElement('button');x.className='dis';x.textContent='Dismiss';x.onclick=()=>F.deleteDoc(F.doc(R.ref,'reports',rp.id)).catch(()=>{});
+   acts.append(k,x);r.append(tx,acts);box.append(r)})}
+ $('settingsBtn').onclick=()=>{$('settingsPanel').classList.toggle('hide');renderMembers();renderReports()};
+
+}
+boot();
