@@ -3,7 +3,10 @@ const $=id=>document.getElementById(id);
 const views=['home','createView','joinView','chatView'];
 const show=v=>views.forEach(x=>$(x).classList.toggle('hide',x!==v));
 let GROUP='minor';const myGroup=()=>GROUP;
+const KICK_MS=3600000; /* a kick lasts one hour */
+const kickedNow=(d,u)=>!!(d&&d.kicks&&Number(d.kicks[u])>Date.now());
 const CAP=4,GL={minor:'Under 18',adult:'18+'};
+const PUBLIC_MINOR=false; /* keep false: under 18 users never get an open room with strangers */
 const clean=s=>s.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
 const okEmail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
@@ -135,6 +138,8 @@ async function boot(){
  const app=F.initializeApp(FB_CFG),auth=F.getAuth(app),db=F.getFirestore(app);
  let me=null,profile=null,people=[],invites=[],unsubUser=[];
  let V=null;
+ let blocked=[],blockedSet=new Set();
+ let friends=[],reqIn=[],reqOut=[],invitesE=[],invitesU=[];
  let R=null,roomUnsubs=[],reportUnsub=null,hb=null,reports=[],seenMsgs=new Set();
  const panels=['loginView','verifyView','setupView','peopleView'];
  const panel=p=>panels.forEach(x=>$(x).classList.toggle('hide',x!==p));
@@ -147,7 +152,7 @@ async function boot(){
   if(c==='auth/too-many-requests')return 'Too many tries right now. Please wait a while and try again.';
   if(c==='auth/network-request-failed')return 'Network problem. Check your connection and try again.';
   return 'Something went wrong ('+(c||'unknown')+'). Please try again.'};
- function refreshHome(){const minor=!!profile&&profile.group==='minor';$('bJoin').classList.toggle('hide',minor);$('bCreate').textContent=minor?'Start a private room':'Create a room'}
+ function refreshHome(){const minor=!!profile&&profile.group==='minor';$('bJoin').classList.toggle('hide',minor);$('bPublic').classList.toggle('hide',minor&&!PUBLIC_MINOR);$('bCreate').textContent=minor?'Start a private room':'Create a room'}
 
  /* ---------- sign in ---------- */
  const busy=v=>{['lGo','lNew'].forEach(i=>$(i).disabled=v)};
@@ -197,6 +202,8 @@ async function boot(){
   if(!profile){panel('setupView');return}
   startUser()}
 
+ const kickLeft=d=>Math.max(0,Number(((d&&d.kicks)||{})[me.uid]||0)-Date.now());
+ const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000));return m>=60?'about an hour':m+' minute'+(m>1?'s':'')};
  function startUser(){
   GROUP=profile.group;
   $('meLabel').textContent=profile.name+' · '+me.email;
@@ -204,9 +211,20 @@ async function boot(){
   panel('peopleView');refreshHome();
   unsubUser.push(F.onSnapshot(F.collection(db,'users',me.uid,'people'),s=>{people=s.docs.map(d=>({id:d.id,...d.data()}));renderPeople()},()=>{}));
   unsubUser.push(F.onSnapshot(F.query(F.collection(db,'invites'),F.where('toEmail','==',me.email.toLowerCase()),F.where('group','==',profile.group)),
-   s=>{invites=s.docs.map(d=>({id:d.id,...d.data()})).filter(i=>Date.now()-i.at<1800000);renderInvites()},()=>{}));
-  renderPeople();renderInvites()}
- function stopUser(){GROUP='minor';unsubUser.forEach(f=>f());unsubUser=[];leaveRoom();people=[];invites=[]}
+   s=>{invitesE=s.docs.map(d=>({id:d.id,...d.data()}));mergeInv()},()=>{}));
+  unsubUser.push(F.onSnapshot(F.query(F.collection(db,'invites'),F.where('toUid','==',me.uid),F.where('group','==',profile.group)),
+   s=>{invitesU=s.docs.map(d=>({id:d.id,...d.data()}));mergeInv()},()=>{}));
+  unsubUser.push(F.onSnapshot(F.collection(db,'users',me.uid,'blocked'),s=>{blocked=s.docs.map(d=>({id:d.id,...d.data()}));blockedSet=new Set(blocked.map(b=>b.id));mergeInv();renderReqs();renderBlocked();renderMembers();renderPeople()},()=>{}));
+  unsubUser.push(F.onSnapshot(F.collection(db,'users',me.uid,'friends'),s=>{friends=s.docs.map(d=>({id:d.id,...d.data()}));renderPeople();renderMembers()},()=>{}));
+  unsubUser.push(F.onSnapshot(F.query(F.collection(db,'friendRequests'),F.where('toUid','==',me.uid)),
+   s=>{reqIn=s.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.status==='pending'&&r.group===profile.group);renderReqs()},()=>{}));
+  unsubUser.push(F.onSnapshot(F.query(F.collection(db,'friendRequests'),F.where('fromUid','==',me.uid)),
+   s=>{reqOut=s.docs.map(d=>({id:d.id,...d.data()}));renderMembers();
+    s.docs.forEach(d=>{const r=d.data();if(r.status==='accepted'){
+     F.setDoc(F.doc(db,'users',me.uid,'friends',r.toUid),{name:String(r.toName||'Friend').slice(0,30)}).then(()=>F.deleteDoc(F.doc(db,'friendRequests',d.id))).catch(()=>{})}})},()=>{}));
+  renderPeople();renderInvites();renderReqs()}
+ function stopUser(){GROUP='minor';unsubUser.forEach(f=>f());unsubUser=[];leaveRoom();people=[];invites=[];friends=[];blocked=[];blockedSet=new Set();reqIn=[];reqOut=[];invitesE=[];invitesU=[]}
+ function mergeInv(){const seen=new Set();const seenKey=new Set();invites=[...invitesE,...invitesU].filter(i=>Date.now()-i.at<1800000&&!blockedSet.has(i.fromUid)&&!seen.has(i.id)&&seen.add(i.id)&&!seenKey.has(i.fromUid+'|'+i.code)&&seenKey.add(i.fromUid+'|'+i.code));renderInvites()}
 
  /* ---------- saved people & invites ---------- */
  $('pAdd').onclick=async()=>{const n=$('pName').value.trim(),e=$('pEmail').value.trim().toLowerCase();
@@ -222,27 +240,30 @@ async function boot(){
   const box=$('people');box.innerHTML='';
   const old=$('needRoom');if(old)old.remove();
   if(!R)box.insertAdjacentHTML('beforebegin','<p class="sm" id="needRoom">Open or join a room to invite people.</p>');
-  if(!people.length){box.innerHTML='<p class="sm">No one yet. Add a person below.</p>';return}
-  people.forEach(p=>{
+  if(!people.length&&!friends.length){box.innerHTML='<p class="sm">No one yet. Meet people in a room and add them as friends, or add a person below.</p>';return}
+  const row=(name,sub,onInvite,onRemove)=>{
    const d=document.createElement('div');d.className='person';
    const nm=document.createElement('div');nm.className='nm';
-   const b=document.createElement('b');b.textContent=p.name;const sm=document.createElement('small');sm.textContent=p.email;nm.append(b,sm);
-   const btn=document.createElement('button');btn.className='logo';btn.textContent=p.name[0].toUpperCase();btn.title='Invite '+p.name;
+   const b=document.createElement('b');b.textContent=name;nm.append(b);
+   if(sub){const sm=document.createElement('small');sm.textContent=sub;nm.append(sm)}
+   const btn=document.createElement('button');btn.className='logo';btn.textContent=name[0].toUpperCase();btn.title='Invite '+name;
    if(!R){btn.disabled=true;btn.title='Join or create a room first'}
-   btn.onclick=()=>invite(p,btn);
-   const x=document.createElement('button');x.className='x';x.textContent='×';x.title='Remove';
-   x.onclick=()=>F.deleteDoc(F.doc(db,'users',me.uid,'people',p.id)).catch(()=>{});
-   d.append(btn,nm,x);box.append(d)})}
- async function invite(p,btn){
+   btn.onclick=()=>onInvite(btn);
+   const x=document.createElement('button');x.className='x';x.textContent='×';x.title='Remove';x.onclick=onRemove;
+   d.append(btn,nm,x);box.append(d)};
+  friends.forEach(f=>row(f.name||'Friend','Friend',btn=>inviteTo({toUid:f.id},btn),()=>F.deleteDoc(F.doc(db,'users',me.uid,'friends',f.id)).catch(()=>{})));
+  people.forEach(p=>row(p.name,p.email,btn=>inviteTo({toEmail:p.email.toLowerCase()},btn),()=>F.deleteDoc(F.doc(db,'users',me.uid,'people',p.id)).catch(()=>{})))}
+ async function inviteTo(to,btn){
   if(!R)return;
-  try{await F.addDoc(F.collection(db,'invites'),{toEmail:p.email.toLowerCase(),fromUid:me.uid,fromName:profile.name,code:R.code,group:profile.group,at:Date.now()});
+  if(R.code==='public'){btn.textContent='!';btn.title='Public room: nothing to invite to';return}
+  try{await F.addDoc(F.collection(db,'invites'),{...to,fromUid:me.uid,fromName:profile.name,code:R.code,group:profile.group,at:Date.now()});
    btn.className='logo sent';btn.textContent='Invited ✓'}
   catch(x){btn.textContent='!';btn.title='Could not send, try again'}}
  function renderInvites(){
   $('invWrap').classList.toggle('hide',!invites.length);
   const box=$('invList');box.innerHTML='';
   invites.forEach(i=>{
-   const known=people.find(p=>p.email===i.toEmail);
+   
    const d=document.createElement('div');d.className='person';
    const nm=document.createElement('div');nm.className='nm';
    const b=document.createElement('b');b.textContent=String(i.fromName||'Someone').slice(0,30);const sm=document.createElement('small');sm.textContent='invited you to chat';nm.append(b,sm);
@@ -252,11 +273,53 @@ async function boot(){
    dn.onclick=()=>F.deleteDoc(F.doc(db,'invites',i.id)).catch(()=>{});
    d.append(j,nm,dn);box.append(d)})}
 
+ /* ---------- blocking ---------- */
+ async function blockUser(uid,name){
+  if(!me||!uid||uid===me.uid)return;
+  try{
+   await F.setDoc(F.doc(db,'users',me.uid,'blocked',uid),{name:String(name||'Someone').slice(0,30),at:Date.now()});
+   F.deleteDoc(F.doc(db,'users',me.uid,'friends',uid)).catch(()=>{});
+   reqIn.filter(r=>r.fromUid===uid).forEach(r=>F.deleteDoc(F.doc(db,'friendRequests',r.id)).catch(()=>{}));
+   invites.filter(i=>i.fromUid===uid).forEach(i=>F.deleteDoc(F.doc(db,'invites',i.id)).catch(()=>{}))
+  }catch(x){$('modNote').textContent='Could not block that person. Try again.'}}
+ const unblockUser=uid=>F.deleteDoc(F.doc(db,'users',me.uid,'blocked',uid)).catch(()=>{});
+ function renderBlocked(){
+  $('blockWrap').classList.toggle('hide',!blocked.length);
+  const box=$('blockList');box.innerHTML='';
+  blocked.forEach(b=>{
+   const d=document.createElement('div');d.className='mem';
+   const nm=document.createElement('span');nm.textContent=b.name||'Someone';
+   const u=document.createElement('button');u.className='dis';u.textContent='Unblock';u.onclick=()=>unblockUser(b.id);
+   d.append(nm,u);box.append(d)})}
+
+ /* ---------- friends (no email needed) ---------- */
+ const isFriend=u=>friends.some(f=>f.id===u);
+ const isPending=u=>reqOut.some(r=>r.toUid===u&&r.status==='pending')||reqIn.some(r=>r.fromUid===u);
+ async function addFriend(uid,name){
+  if(!me||!R||uid===me.uid||isFriend(uid)||isPending(uid))return;
+  try{await F.addDoc(F.collection(db,'friendRequests'),{fromUid:me.uid,fromName:profile.name,toUid:uid,toName:String(name||'Friend').slice(0,30),group:profile.group,status:'pending',at:Date.now()});$('modNote').textContent=''}
+  catch(x){$('modNote').textContent='Could not send the friend request. Try again.'}}
+ function renderReqs(){
+  const shown=reqIn.filter(r=>!blockedSet.has(r.fromUid));
+  $('reqWrap').classList.toggle('hide',!shown.length);
+  const box=$('reqList');box.innerHTML='';
+  shown.forEach(r=>{
+   const d=document.createElement('div');d.className='person';
+   const nm=document.createElement('div');nm.className='nm';
+   const b=document.createElement('b');b.textContent=String(r.fromName||'Someone').slice(0,30);const sm=document.createElement('small');sm.textContent='wants to be friends';nm.append(b,sm);
+   const ok=document.createElement('button');ok.className='logo join';ok.textContent='Accept';
+   ok.onclick=async()=>{try{await F.setDoc(F.doc(db,'users',me.uid,'friends',r.fromUid),{name:String(r.fromName||'Friend').slice(0,30)});await F.updateDoc(F.doc(db,'friendRequests',r.id),{status:'accepted'})}catch(e){}};
+   const no=document.createElement('button');no.className='x';no.textContent='Decline';no.style.cssText='font-size:13px;font-weight:600;color:var(--err);border:2px solid var(--err);border-radius:10px;padding:6px 10px;background:var(--surf)';
+   no.onclick=()=>F.deleteDoc(F.doc(db,'friendRequests',r.id)).catch(()=>{});
+   d.append(ok,nm,no);box.append(d)})}
+
  /* ---------- home buttons ---------- */
  const homeNote=m=>{$('kickNote').textContent=m||''};
  $('bCreate').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
   if(profile.group==='minor'){enter(rnd(16));return}
   $('cCode').value=rnd(6);$('cErr').textContent='';show('createView')};
+ $('bPublic').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
+  if(profile.group==='minor'&&!PUBLIC_MINOR){homeNote('Public rooms are for 18+ only.');return}enter('public')};
  $('bJoin').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
   $('jCode').value='';$('jErr').textContent='';show('joinView');$('jCode').focus()};
  document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('home'));
@@ -275,29 +338,30 @@ async function boot(){
   const id=profile.group+'_'+code,ref=F.doc(db,'rooms',id),minor=profile.group==='minor';
   try{
    const s=await F.getDoc(ref);
-   if(s.exists()){if((s.data().banned||[]).includes(me.uid)){show('home');homeNote('You were removed from that room and cannot rejoin.');return}}
-   else await F.setDoc(ref,{hostUid:me.uid,banned:[],createdAt:Date.now()});
+   if(s.exists()){const k=kickLeft(s.data());if(k>0){show('home');homeNote('You were removed from that room. You can rejoin in '+fmtLeft(k)+'.');return}}
+   else{try{await F.setDoc(ref,{hostUid:me.uid,kicks:{},createdAt:Date.now()})}catch(e){if(code!=='public')throw e;const s2=await F.getDoc(ref);if(!s2.exists())throw e}}
    if(minor){const ms=await F.getDocs(F.collection(ref,'members'));
     if(ms.docs.filter(d=>d.id!==me.uid&&fresh(d.data())).length>=CAP){show('home');homeNote('That room is full (under 18 rooms hold up to '+CAP+' people).');return}}
   }catch(e){show('home');homeNote('Could not open the room. Check your connection, and that the Firestore rules are published.');return}
   R={id,code,ref,host:false,members:{},data:null};seenMsgs=new Set();reports=[];
-  $('roomLabel').textContent=minor?'Private room':code;
+  $('roomLabel').textContent=code==='public'?'Public room':(minor?'Private room':code);
   $('groupLabel').textContent=GL[profile.group]+' group';
   $('box').innerHTML='<div class="empty" id="empty">No messages yet.'+(minor?' Invite a friend from the left panel.':' Share your room code so someone can join.')+'</div>';
-  $('modNote').textContent='';$('status').textContent='Connected as '+profile.name+'.';homeNote('');show('chatView');
+  $('modNote').textContent='';$('status').textContent='Connected as '+profile.name+'.'+(code==='public'?' This is an open room for anyone 18+. Never share personal info. Use Settings to add friends.':'');homeNote('');show('chatView');
   beat();hb=setInterval(beat,25000);
   roomUnsubs.push(F.onSnapshot(ref,s=>{
    if(!R||!s.exists())return;const d=s.data();
-   if((d.banned||[]).includes(me.uid)){leaveRoom('You were removed from the room by the host.');return}
-   R.data=d;const host=d.hostUid===me.uid;
+   if(kickLeft(d)>0){leaveRoom('You were removed from the room by the host. You can rejoin in about an hour.');return}
+   R.data=d;const host=d.hostUid===me.uid;claimHost();
    if(host!==R.host){R.host=host;watchReports()}
    updateSettings()},()=>leaveRoom('Lost access to the room.')));
-  roomUnsubs.push(F.onSnapshot(F.collection(ref,'members'),s=>{if(!R)return;R.members={};s.docs.forEach(d=>{R.members[d.id]=d.data()});renderMembers()},()=>{}));
+  roomUnsubs.push(F.onSnapshot(F.collection(ref,'members'),s=>{if(!R)return;R.members={};s.docs.forEach(d=>{R.members[d.id]=d.data()});claimHost();renderMembers()},()=>{}));
   roomUnsubs.push(F.onSnapshot(F.query(F.collection(ref,'messages'),F.orderBy('ts'),F.limitToLast(100)),s=>{
    s.docChanges().forEach(ch=>{
     if(ch.type!=='added'||seenMsgs.has(ch.doc.id))return;seenMsgs.add(ch.doc.id);
     const m=ch.doc.data(),mine=m.uid===me.uid,text=String(m.text||'').slice(0,500);
     const n=(m.name&&!badName(String(m.name)))?String(m.name):'Anonymous';
+    if(!mine&&blockedSet.has(m.uid))return;
     if(!mine&&modReason(text)){add('Message hidden by automod.',false,n,{hidden:true});return}
     add(text,mine,n,{uid:m.uid})})},()=>{$('status').textContent='Could not load messages.'}));
   R.voice={};
@@ -375,6 +439,12 @@ async function boot(){
   V=null;$('vAudio').innerHTML='';if(!keep)vErr('');vUI()}
  $('vJoin').onclick=startVoice;$('vLeave').onclick=stopVoice;
  $('vMute').onclick=()=>{if(!V)return;V.muted=!V.muted;V.stream.getAudioTracks().forEach(t=>t.enabled=!V.muted);vUI()};
+ function claimHost(){
+  /* open room: if the host has gone, the next person present takes over */
+  if(!R||R.code!=='public'||!R.data||R.claiming)return;
+  const hu=R.data.hostUid;if(hu===me.uid||!fresh(R.members[me.uid]))return;
+  if(R.members[hu]&&fresh(R.members[hu]))return;
+  R.claiming=true;F.updateDoc(R.ref,{hostUid:me.uid}).catch(()=>{}).finally(()=>{if(R)R.claiming=false})}
  function watchReports(){
   if(reportUnsub){reportUnsub();reportUnsub=null}
   if(R&&R.host)reportUnsub=F.onSnapshot(F.collection(R.ref,'reports'),s=>{reports=s.docs.map(d=>({id:d.id,...d.data()}));updateSettings()},()=>{});
@@ -396,7 +466,10 @@ async function boot(){
   if(!mine&&!o.hidden&&o.uid){const r=document.createElement('button');r.className='rep';r.textContent='Report';
    r.onclick=()=>{if(!R)return;F.addDoc(F.collection(R.ref,'reports'),{reporterUid:me.uid,targetUid:o.uid,targetName:name.slice(0,30),text:text.slice(0,200),at:Date.now()}).catch(()=>{});
     d.innerHTML='';const s=document.createElement('i');s.textContent='You reported this message. The host has been told.';d.append(s)};
-   h.append(r)}
+   h.append(r);
+   const bb=document.createElement('button');bb.className='rep fr';bb.textContent='Block';bb.onclick=()=>{blockUser(o.uid,name);d.remove()};h.append(bb);
+   const fb=document.createElement('button');fb.className='rep fr';fb.textContent=isFriend(o.uid)?'Friends':'Add friend';fb.disabled=isFriend(o.uid);
+   fb.onclick=()=>{addFriend(o.uid,name);fb.textContent='Requested';fb.disabled=true};h.append(fb)}
   const t=document.createElement('span');t.textContent=text;if(o.hidden){d.style.opacity='.6';t.style.fontStyle='italic'}
   d.append(h,t);$('box').append(d);$('box').scrollTop=1e9}
  $('form').onsubmit=async e=>{e.preventDefault();
@@ -408,31 +481,39 @@ async function boot(){
   catch(x){$('status').textContent='Message failed to send. You may have been removed, or the connection dropped.'}};
 
  /* ---------- host tools ---------- */
- const memberList=()=>Object.keys(R?R.members:{}).filter(k=>k!==me.uid&&fresh(R.members[k])&&!(R.data&&(R.data.banned||[]).includes(k)));
+ const memberList=()=>Object.keys(R?R.members:{}).filter(k=>k!==me.uid&&fresh(R.members[k])&&!(R.data&&kickedNow(R.data,k)));
  function updateSettings(){
   if(!R)return;
-  const sb=$('settingsBtn');sb.classList.toggle('hide',!R.host);
-  sb.textContent='Settings'+(reports.length?' ('+reports.length+')':'');sb.classList.toggle('alert',reports.length>0);
-  if(!R.host)$('settingsPanel').classList.add('hide');
+  const sb=$('settingsBtn');sb.classList.remove('hide');$('hostPart').classList.toggle('hide',!R.host);
+  sb.textContent='Settings'+(R.host&&reports.length?' ('+reports.length+')':'');sb.classList.toggle('alert',R.host&&reports.length>0);
   renderMembers();renderReports()}
  async function kickUid(uid){
-  try{await F.updateDoc(R.ref,{banned:F.arrayUnion(uid)});F.deleteDoc(F.doc(R.ref,'members',uid)).catch(()=>{})}
+  try{await F.updateDoc(R.ref,{['kicks.'+uid]:Date.now()+KICK_MS});F.deleteDoc(F.doc(R.ref,'members',uid)).catch(()=>{})}
   catch(x){$('modNote').textContent='Could not remove that person. Try again.'}}
  async function makeHost(uid){try{await F.updateDoc(R.ref,{hostUid:uid})}catch(x){$('modNote').textContent='Could not hand over hosting.'}}
  function renderMembers(){
-  const box=$('members');if(!box||!R||!R.host)return;box.innerHTML='';
+  const box=$('members');if(!box||!R)return;box.innerHTML='';
   const ids=memberList();
   if(!ids.length){box.innerHTML='<small>No one else is here yet.</small>';return}
   ids.forEach(id=>{
    const r=document.createElement('div');r.className='mem';
-   const nm=document.createElement('span');nm.textContent=R.members[id].name||'Anonymous';
+   const name=R.members[id].name||'Anonymous';
+   const nm=document.createElement('span');nm.textContent=name;
    const acts=document.createElement('span');acts.className='acts';
-   const h=document.createElement('button');h.className='dis';h.textContent='Make host';h.onclick=()=>makeHost(id);
-   const k=document.createElement('button');k.className='kick';k.textContent='Kick';k.onclick=()=>kickUid(id);
-   acts.append(h,k);r.append(nm,acts);box.append(r)})}
+   const f=document.createElement('button');f.className='fbtn';
+   if(isFriend(id)){f.textContent='Friends';f.disabled=true}
+   else if(isPending(id)){f.textContent='Requested';f.disabled=true}
+   else{f.textContent='Add friend';f.onclick=()=>{addFriend(id,name);f.textContent='Requested';f.disabled=true}}
+   const bl=document.createElement('button');bl.className='dis';bl.textContent=blockedSet.has(id)?'Unblock':'Block';bl.onclick=()=>{blockedSet.has(id)?unblockUser(id):blockUser(id,name)};
+   acts.append(f,bl);
+   if(R.host){
+    const h2=document.createElement('button');h2.className='dis';h2.textContent='Make host';h2.onclick=()=>makeHost(id);
+    const k=document.createElement('button');k.className='kick';k.textContent='Kick';k.onclick=()=>kickUid(id);
+    acts.append(h2,k)}
+   r.append(nm,acts);box.append(r)})}
  function renderReports(){
   const box=$('reports');if(!box||!R||!R.host)return;box.innerHTML='';
-  const list=reports.filter(rp=>!(R.data&&(R.data.banned||[]).includes(rp.targetUid)));
+  const list=reports.filter(rp=>!(R.data&&kickedNow(R.data,rp.targetUid)));
   if(!list.length){box.innerHTML='<small>No reports.</small>';return}
   list.forEach(rp=>{
    const r=document.createElement('div');r.className='mem';
