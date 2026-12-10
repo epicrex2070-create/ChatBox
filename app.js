@@ -70,6 +70,11 @@ const THEMES=[
  T('midnight','Midnight',true,           ['#080e20','#101934','#162145','#1d2b57','#2a3a72','#3b4f94','#e8edff','#9db0ff','#4a63e7','#3a52d1','#ffffff','#aab7e8','#94a3d9','#8393c9','#2c3a6b','#ff9a9a','#6ee7a0']),
  T('crimson-black','Crimson & Black',true,['#0e0808','#1a1010','#241616','#2f1c1c','#432727','#5c3636','#fbeaea','#ff8a8a','#c62828','#a61f1f','#ffffff','#e0b4b4','#c99a9a','#b58383','#3d2525','#ffb3b3','#6ee7a0']),
 ];
+const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const x=hx(a),y=hx(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
+const lum=c=>{const [r,g,b]=hx(c).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
+const ratio=(a,b)=>{const l1=lum(a),l2=lum(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};
 function applyTheme(id,save){
  const t=id==='custom'?customTheme():(THEMES.find(x=>x.id===id)||THEMES[0]),r=document.documentElement.style;
  TK.forEach(k=>r.removeProperty('--'+k));
@@ -90,11 +95,6 @@ function applyTheme(id,save){
  applyTheme(s,false);
 })();
 
-const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
-const toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
-const mix=(a,b,t)=>{const x=hx(a),y=hx(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
-const lum=c=>{const [r,g,b]=hx(c).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
-const ratio=(a,b)=>{const l1=lum(a),l2=lum(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};
 function customTheme(){
  let s={};try{s=JSON.parse(localStorage.getItem('tw-custom'))||{}}catch(e){}
  const pri=s.pri||'#7c3aed',bg=s.bg||'#f2eeff',dark=lum(bg)<.25;
@@ -527,3 +527,4 @@ async function boot(){
 }
 boot();
 window.__chatboxOK=true;
+/* END OF app.js */
