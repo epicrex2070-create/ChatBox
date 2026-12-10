@@ -171,6 +171,13 @@ Room: <span class="code" id="roomLabel"></span> <span class="code" id="groupLabe
 <p class="safe">Stay safe: never share personal info or agree to meet anyone. If something feels wrong, press Report and tell a trusted adult.</p>
 </div>
 </div>
+<script>
+(function(){
+var bar=function(t){if(document.getElementById('loadBar'))return;var d=document.createElement('div');d.id='loadBar';d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;background:#c0262d;color:#fff;font:600 14px Arial,sans-serif;padding:10px 14px;text-align:center';d.textContent=t;document.body.appendChild(d)};
+window.addEventListener('error',function(e){if(e&&e.filename&&/app\.js/.test(e.filename))bar('app.js has an error: '+e.message+'. It may be incomplete. Copy the whole file again.')},true);
+window.addEventListener('load',function(){setTimeout(function(){if(!window.__chatboxOK)bar('ChatBox did not start. app.js is missing, misnamed, or cut off. Check that it ends with: END OF app.js')},4000)});
+})();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
