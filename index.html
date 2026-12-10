@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChatBox</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="side" id="side">
@@ -37,7 +37,7 @@
 <p class="err" id="sErr"></p>
 <button class="primary" id="sGo" style="width:100%">Save and continue</button> <button class="ghost" id="sOut" style="width:100%;margin-top:8px">Sign out</button>
 </div>
-<div id="peopleView" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
+<div id="peopleView" class="hide" style="display:flex;flex-direction:column;flex:1 0 auto">
 <div class="me">
 <span id="meLabel"></span><button class="ghost" id="lOut" style="padding:4px 10px;font-size:13px">Sign out</button>
 </div>
@@ -68,7 +68,7 @@ Theme: <span id="themeName">Original</span>
 </div>
 <div class="swatches" id="swatches"></div>
 <div id="customPanel" class="hide cpanel">
-<label>Main colour <input type="color" id="cPri" value="#7c3aed"></label> <label>Background <input type="color" id="cBg" value="#f2eeff"></label> <button type="button" class="ghost" id="cReset" style="padding:6px 12px;font-size:13px">Reset to Original</button>
+<label>Main colour <input type="color" id="cPri" value="#7c3aed"></label> <label>Background <input type="color" id="cBg" value="#f2eeff"></label> <label>Panels <span style="display:flex;align-items:center;gap:6px"><button type="button" class="ghost mini" id="cPanAuto">Auto</button><input type="color" id="cPan" value="#ffffff"></span></label> <button type="button" class="ghost" id="cReset" style="padding:6px 12px;font-size:13px">Reset to Original</button>
 </div>
 </div>
 </div>
@@ -178,6 +178,6 @@ window.addEventListener('error',function(e){if(e&&e.filename&&/app\.js/.test(e.f
 window.addEventListener('load',function(){setTimeout(function(){if(!window.__chatboxOK)bar('ChatBox did not start. app.js is missing, misnamed, or cut off. Check that it ends with: END OF app.js')},4000)});
 })();
 </script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>
