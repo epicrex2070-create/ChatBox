@@ -85,7 +85,9 @@ input:focus{box-shadow:0 0 0 3px var(--line2)}
 .primary,.logo{border-color:var(--pri)}
 .logo.join{color:#fff}
 ::placeholder{color:var(--mut3);opacity:1}
-.themebar{margin-top:auto;padding-top:14px;border-top:2px solid var(--line)}
+.themebar{flex:none;margin-top:auto;padding-top:14px;border-top:2px solid var(--line)}
+.side>*{flex-shrink:0}
+.cpanel .mini{padding:2px 8px;font-size:12px;border-radius:8px;border-width:2px}
 .themebar .sec{margin:12px 0 8px}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .sw{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line2)}
