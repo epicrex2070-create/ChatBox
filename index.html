@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChatBox</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div class="side" id="side">
@@ -146,8 +146,9 @@ Room: <span class="code" id="roomLabel"></span> <span class="code" id="groupLabe
 </div>
 <div id="voiceBar" class="hide voice">
 <div class="vtop">
-<b>Voice chat <span class="code" style="font-size:12px">18+ only</span></b> <span class="vbtns"><button class="primary" id="vJoin" type="button">Join voice</button><button class="ghost hide" id="vMute" type="button">Mute</button><button class="ghost hide" id="vLeave" type="button">Leave voice</button></span>
+<b>Voice chat <span class="code" style="font-size:12px" id="vTag">18+ only</span></b> <span class="vbtns"><button class="primary" id="vJoin" type="button">Join voice</button><button class="ghost hide" id="vMute" type="button">Mute</button><button class="ghost hide" id="vLeave" type="button">Leave voice</button></span>
 </div>
+<p class="vwarn hide" id="vWarn">Voice calls are not recorded or moderated. Only friends of the host can join. Never share personal info, and tap Report next to a name if someone makes you uncomfortable.</p>
 <div class="vlist" id="vList"></div>
 <p class="err" id="vErr" style="margin:6px 0 0;text-align:left"></p>
 <div id="vAudio" class="hide"></div>
@@ -156,6 +157,7 @@ Room: <span class="code" id="roomLabel"></span> <span class="code" id="groupLabe
 <div class="sec" style="margin-top:0">People here</div>
 <div id="members"></div>
 <div id="hostPart" class="hide">
+<label class="vopt hide" id="vOptWrap"><input type="checkbox" id="vOpt"> Allow voice in this room (friends of the host only)</label>
 <div class="sec">Host: reports</div>
 <div id="reports"></div>
 </div>
@@ -178,6 +180,6 @@ window.addEventListener('error',function(e){if(e&&e.filename&&/app\.js/.test(e.f
 window.addEventListener('load',function(){setTimeout(function(){if(!window.__chatboxOK)bar('ChatBox did not start. app.js is missing, misnamed, or cut off. Check that it ends with: END OF app.js')},4000)});
 })();
 </script>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
