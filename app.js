@@ -133,11 +133,20 @@ function customTheme(){
  b.onclick=()=>{applyTheme('custom',true);document.getElementById('customPanel').classList.remove('hide')};box.append(b);
  let s={};try{s=JSON.parse(localStorage.getItem('tw-custom'))||{}}catch(e){}
  const P=document.getElementById('cPri'),B=document.getElementById('cBg'),N=document.getElementById('cPan'),NA=document.getElementById('cPanAuto');
- let usePanel=!!s.panel;
+ let usePanel=!!s.panel,lastManual=s.panel||'#fff3d6';
  if(s.pri)P.value=s.pri;if(s.bg)B.value=s.bg;if(s.panel)N.value=s.panel;
- const sync=()=>{NA.style.opacity=usePanel?'1':'.55';NA.textContent=usePanel?'Auto':'Auto (on)'};
- const upd=()=>{try{const o={pri:P.value,bg:B.value};if(usePanel)o.panel=N.value;localStorage.setItem('tw-custom',JSON.stringify(o))}catch(e){}sync();applyTheme('custom',true)};
- P.oninput=upd;B.oninput=upd;N.oninput=()=>{usePanel=true;upd()};NA.onclick=()=>{usePanel=false;upd()};sync();
+ const save=()=>{try{const o={pri:P.value,bg:B.value};if(usePanel)o.panel=N.value;localStorage.setItem('tw-custom',JSON.stringify(o))}catch(e){}};
+ const sync=()=>{
+  NA.textContent=usePanel?'Auto: off':'Auto: on';
+  NA.setAttribute('aria-pressed',String(!usePanel));
+  NA.style.background=usePanel?'var(--surf)':'var(--pri)';NA.style.color=usePanel?'var(--acc)':'var(--onpri)';
+  N.style.opacity=usePanel?'1':'.45';N.title=usePanel?'Panel colour':'Pick a colour to set the panels yourself';
+  if(!usePanel){try{const c=getComputedStyle(document.documentElement).getPropertyValue('--surf').trim();if(/^#[0-9a-f]{6}$/i.test(c))N.value=c}catch(e){}}};
+ const upd=()=>{save();applyTheme('custom',true);sync()};
+ P.oninput=upd;B.oninput=upd;
+ N.oninput=()=>{usePanel=true;lastManual=N.value;upd()};
+ NA.onclick=()=>{usePanel=!usePanel;if(usePanel)N.value=lastManual;upd()};
+ sync();
  document.getElementById('cReset').onclick=()=>{document.getElementById('customPanel').classList.add('hide');applyTheme('original',true)};
  let cur='original';try{cur=localStorage.getItem('tw-theme')||'original'}catch(e){}
  if(cur==='custom'){document.getElementById('customPanel').classList.remove('hide');applyTheme('custom',false)}
