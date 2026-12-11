@@ -1,3 +1,6 @@
+/* ChatBox. Copyright (c) 2026 [Alex]. All rights reserved.
+   Not licensed for copying, hosting or redistribution. See LICENSE. */
+
 :root{--bg:#f4f8ff;--surf:#fff;--soft:#f7faff;--soft2:#eef4ff;--line:#dce8ff;--line2:#cfe0ff;--ink:#17306b;--acc:#1f6bff;--pri:#1f6bff;--prih:#1555cc;--onpri:#fff;--mut:#3d5a9e;--mut2:#5c74a8;--mut3:#7d93c4;--dis:#c9d6f0;--err:#c0262d;--okc:#12804a}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--bg)}
