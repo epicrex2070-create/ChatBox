@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const views=['home','createView','joinView','chatView'];
 const show=v=>views.forEach(x=>$(x).classList.toggle('hide',x!==v));
 let GROUP='minor';const myGroup=()=>GROUP;
-const TAGS={'HosupZIpSnX3pSVG58GSbQbzuAp2':['Owner','owner'],'gHfdQxrPWBVeziaG04P0TX8pm6k2':['Beta tester','beta']};
+const TAGS={'Pc27rI0M3MPftFkTMDTtyb7RBQk2':['Owner','owner'],'QQxgpgFLnbSgvVdhpkWw3f0KWxE2':['Owner','owner'],'gHfdQxrPWBVeziaG04P0TX8pm6k2':['Beta tester','beta']};
 const tagEl=uid=>{const t=TAGS[uid];if(!t)return null;const s=document.createElement('span');s.className='tag '+t[1];s.textContent=t[0];return s};
 const KICK_MS=3600000; /* a kick lasts one hour */
 const kickedNow=(d,u)=>!!(d&&d.kicks&&Number(d.kicks[u])>Date.now());
@@ -382,7 +382,7 @@ async function boot(){
    if(kickLeft(d)>0){leaveRoom('You were removed from the room by the host. You can rejoin in about an hour.');return}
    R.data=d;const host=d.hostUid===me.uid;claimHost();
    if(host!==R.host){R.host=host;watchReports()}
-   updateSettings()},()=>leaveRoom('Lost access to the room.')));
+   updateSettings();vUI()},()=>leaveRoom('Lost access to the room.')));
   roomUnsubs.push(F.onSnapshot(F.collection(ref,'members'),s=>{if(!R)return;R.members={};s.docs.forEach(d=>{R.members[d.id]=d.data()});claimHost();renderMembers()},()=>{}));
   roomUnsubs.push(F.onSnapshot(F.query(F.collection(ref,'messages'),F.orderBy('ts'),F.limitToLast(100)),s=>{
    s.docChanges().forEach(ch=>{
@@ -393,7 +393,7 @@ async function boot(){
     if(!mine&&modReason(text)){add('Message hidden by automod.',false,n,{hidden:true});return}
     add(text,mine,n,{uid:m.uid})})},()=>{$('status').textContent='Could not load messages.'}));
   R.voice={};
-  if(profile.group==='adult')roomUnsubs.push(F.onSnapshot(F.collection(ref,'voice'),s=>{if(!R)return;R.voice={};s.docs.forEach(d=>{R.voice[d.id]=d.data()});
+  roomUnsubs.push(F.onSnapshot(F.collection(ref,'voice'),s=>{if(!R)return;R.voice={};s.docs.forEach(d=>{R.voice[d.id]=d.data()});
    if(V)Object.keys(V.pcs).forEach(id=>{if(!vfresh(R.voice[id]))vClosePeer(id)});vUI()},()=>{}));
   vErr('');vUI();
   $('msg').focus();renderPeople()}
@@ -401,15 +401,24 @@ async function boot(){
  /* ---------- voice chat (18+ rooms only) ---------- */
  const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
  const VCAP=6,vfresh=m=>m&&Date.now()-(m.at||0)<45000;
+ const canVoice=()=>!!profile&&!!R&&(profile.group==='adult'||(!!R.data&&R.data.voiceOn===true&&(R.data.hostUid===me.uid||isFriend(R.data.hostUid))));
  function vUI(){
-  const ok=!!profile&&profile.group==='adult'&&!!R;
+  const minor=!!profile&&profile.group!=='adult';
+  const ok=!!profile&&!!R&&(profile.group==='adult'||(!!R.data&&R.data.voiceOn===true));
   $('voiceBar').classList.toggle('hide',!ok);if(!ok)return;
+  $('vTag').textContent=minor?'Friends only':'18+ only';$('vWarn').classList.toggle('hide',!minor);
+  const may=canVoice();if(!may&&V)stopVoice(true);
+  $('vJoin').disabled=!may;
   $('vJoin').classList.toggle('hide',!!V);$('vMute').classList.toggle('hide',!V);$('vLeave').classList.toggle('hide',!V);
   $('vMute').textContent=V&&V.muted?'Unmute':'Mute';
   const l=$('vList');l.innerHTML='';
   const ids=Object.keys(R.voice||{}).filter(id=>vfresh(R.voice[id]));
   if(!ids.length){l.textContent='No one is in voice yet.';return}
-  ids.forEach(id=>{const s=document.createElement('span');s.textContent=(R.voice[id].name||'Someone')+(id===me.uid?' (you)':'');{const tg=tagEl(id);if(tg)s.append(tg)}l.append(s)});
+  ids.forEach(id=>{const s=document.createElement('span');const nmv=R.voice[id].name||'Someone';s.textContent=nmv+(id===me.uid?' (you)':'');{const tg=tagEl(id);if(tg)s.append(tg)}
+   if(id!==me.uid){const rb=document.createElement('button');rb.className='rep';rb.type='button';rb.textContent='Report';
+    rb.onclick=()=>{F.addDoc(F.collection(R.ref,'reports'),{reporterUid:me.uid,targetUid:id,targetName:String(nmv).slice(0,30),text:'Voice chat report',at:Date.now()}).then(()=>{rb.textContent='Reported';rb.disabled=true}).catch(()=>{vErr('Could not send the report. Try again.')})};s.append(rb)}
+   l.append(s)});
+  if(!may&&minor)vErr('Voice in this room is for friends of the host.');
  }
  const vErr=t=>{$('vErr').textContent=t||'';};
  function vSend(ref,to,type,data){return F.addDoc(F.collection(ref,'signals'),{from:me.uid,to,type,data:JSON.stringify(data),at:Date.now()}).catch(()=>{})}
@@ -437,7 +446,7 @@ async function boot(){
    else if(d.type==='ice'){const pc=V.pcs[from];if(pc&&pc.remoteDescription)pc.addIceCandidate(data).catch(()=>{});else if(V.pend[from])V.pend[from].push(data)}
   }catch(e){}}
  async function startVoice(){
-  if(V||!R||!profile||profile.group!=='adult')return;
+  if(V||!R||!canVoice())return;
   vErr('');
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection){vErr('This browser cannot do voice calls.');return}
   const others=Object.keys(R.voice||{}).filter(id=>id!==me.uid&&vfresh(R.voice[id]));
@@ -514,7 +523,9 @@ async function boot(){
   if(!R)return;
   const sb=$('settingsBtn');sb.classList.remove('hide');$('hostPart').classList.toggle('hide',!R.host);
   sb.textContent='Settings'+(R.host&&reports.length?' ('+reports.length+')':'');sb.classList.toggle('alert',R.host&&reports.length>0);
+  const vw=$('vOptWrap');if(vw){const show=R.host&&profile.group!=='adult';vw.classList.toggle('hide',!show);if(show)$('vOpt').checked=!!(R.data&&R.data.voiceOn)}
   renderMembers();renderReports()}
+ document.addEventListener('change',e=>{if(e.target&&e.target.id==='vOpt'&&R&&R.host){const on=e.target.checked;F.updateDoc(R.ref,{voiceOn:on}).catch(()=>{e.target.checked=!on;$('modNote').textContent='Could not change voice. Check that the newest database rules are published.'})}});
  async function kickUid(uid){
   try{await F.updateDoc(R.ref,{['kicks.'+uid]:Date.now()+KICK_MS});F.deleteDoc(F.doc(R.ref,'members',uid)).catch(()=>{})}
   catch(x){$('modNote').textContent='Could not remove that person. Try again.'}}
