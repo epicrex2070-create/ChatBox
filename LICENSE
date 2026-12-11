@@ -1,0 +1,56 @@
+ChatBox
+Copyright (c) 2026 [Alex]. All rights reserved.
+
+1. OWNERSHIP
+ChatBox, including its source code (index.html, style.css and
+app.js), design, text, database rules and name, is the copyrighted
+work of the copyright holder named above (the "Owner"). The code can
+be seen in a web browser because websites have to send it to
+visitors. Being able to see it does not give you permission to copy
+or reuse it.
+
+2. WHAT YOU MAY DO
+You may use ChatBox through the Owner's official website. You may
+read the source code for personal learning. If this repository is
+public on GitHub, GitHub's Terms of Service also let other GitHub
+users view it and fork it inside GitHub. That permission covers
+nothing else.
+
+3. WHAT YOU MAY NOT DO
+Without the Owner's written permission, you may not:
+(a) copy, host, publish or redistribute ChatBox or any part of it,
+    on any website, app, store or repository;
+(b) sell, rent, license or share it, or use it in a paid product;
+(c) modify it or build a similar product from it;
+(d) remove or change this notice or any copyright line;
+(e) connect your own website or app to the Owner's Firebase
+    project, database or accounts;
+(f) scrape it, attack it, or access it with bots, scripts or tools
+    other than a normal web browser;
+(g) use the name "ChatBox" or its look in a way that could make
+    people think your product is the Owner's.
+
+4. THIRD-PARTY SERVICES
+ChatBox uses services from other companies, such as Google Firebase.
+Those are covered by their own terms, and this license does not
+change them.
+
+5. NO WARRANTY
+ChatBox is provided "as is", with no promise that it will work, be
+safe, be available, or be free of errors. To the fullest extent the
+law allows, the Owner is not liable for any loss or damage from using
+it.
+
+6. ENDING PERMISSION
+The Owner may end anyone's permission to use ChatBox at any time.
+Any use that breaks section 3 ends your permission automatically.
+
+7. ENFORCEMENT
+The Owner may send takedown notices (for example under the US
+Digital Millennium Copyright Act) to hosting sites, code sites and
+search engines and may take other action the law allows.
+
+8. GOVERNING LAW
+This license is governed by the laws of the State of Tennessee, USA.
+
+Contact: [chatbox.supportprogram@gmail.com]
