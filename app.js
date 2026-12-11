@@ -1,3 +1,6 @@
+/* ChatBox. Copyright (c) 2026 [Alex]. All rights reserved.
+   Not licensed for copying, hosting or redistribution. See LICENSE. */
+
 const FB_CFG={apiKey:"AIzaSyDpq2UamrdX7GnsN563X-hkeb9wStWSlMs",authDomain:"chatbox-9d185.firebaseapp.com",projectId:"chatbox-9d185",storageBucket:"chatbox-9d185.firebasestorage.app",messagingSenderId:"1047428105896",appId:"1:1047428105896:web:6d94ea82627a300a05249d"};
 const $=id=>document.getElementById(id);
 const views=['home','createView','joinView','chatView'];
