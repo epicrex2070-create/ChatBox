@@ -3,6 +3,8 @@ const $=id=>document.getElementById(id);
 const views=['home','createView','joinView','chatView'];
 const show=v=>views.forEach(x=>$(x).classList.toggle('hide',x!==v));
 let GROUP='minor';const myGroup=()=>GROUP;
+const TAGS={'HosupZIpSnX3pSVG58GSbQbzuAp2':['Owner','owner'],'gHfdQxrPWBVeziaG04P0TX8pm6k2':['Beta tester','beta']};
+const tagEl=uid=>{const t=TAGS[uid];if(!t)return null;const s=document.createElement('span');s.className='tag '+t[1];s.textContent=t[0];return s};
 const KICK_MS=3600000; /* a kick lasts one hour */
 const kickedNow=(d,u)=>!!(d&&d.kicks&&Number(d.kicks[u])>Date.now());
 const CAP=4,GL={minor:'Under 18',adult:'18+'};
@@ -232,7 +234,7 @@ async function boot(){
  const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000));return m>=60?'about an hour':m+' minute'+(m>1?'s':'')};
  function startUser(){
   GROUP=profile.group;
-  $('meLabel').textContent=profile.name+' · '+me.email;
+  $('meLabel').textContent=profile.name+' · '+me.email;{const old=$('meLabel').querySelector('.tag');if(old)old.remove();const tg=tagEl(me.uid);if(tg)$('meLabel').append(tg)}
   $('groupInfo').textContent='Group: '+GL[profile.group]+'. You can only chat with people in your group.';
   panel('peopleView');refreshHome();
   unsubUser.push(F.onSnapshot(F.collection(db,'users',me.uid,'people'),s=>{people=s.docs.map(d=>({id:d.id,...d.data()}));renderPeople()},()=>{}));
@@ -407,7 +409,7 @@ async function boot(){
   const l=$('vList');l.innerHTML='';
   const ids=Object.keys(R.voice||{}).filter(id=>vfresh(R.voice[id]));
   if(!ids.length){l.textContent='No one is in voice yet.';return}
-  ids.forEach(id=>{const s=document.createElement('span');s.textContent=(R.voice[id].name||'Someone')+(id===me.uid?' (you)':'');l.append(s)});
+  ids.forEach(id=>{const s=document.createElement('span');s.textContent=(R.voice[id].name||'Someone')+(id===me.uid?' (you)':'');{const tg=tagEl(id);if(tg)s.append(tg)}l.append(s)});
  }
  const vErr=t=>{$('vErr').textContent=t||'';};
  function vSend(ref,to,type,data){return F.addDoc(F.collection(ref,'signals'),{from:me.uid,to,type,data:JSON.stringify(data),at:Date.now()}).catch(()=>{})}
@@ -488,7 +490,7 @@ async function boot(){
   const em=$('empty');if(em)em.remove();
   const d=document.createElement('div');d.className='m '+(mine?'you':'them');
   const h=document.createElement('div');h.className='mh';
-  const b=document.createElement('b');b.textContent=mine?name+' (you)':name;h.append(b);
+  const b=document.createElement('b');b.textContent=mine?name+' (you)':name;h.append(b);{const tg=tagEl(o.uid||(mine&&me?me.uid:''));if(tg)h.append(tg)}
   if(!mine&&!o.hidden&&o.uid){const r=document.createElement('button');r.className='rep';r.textContent='Report';
    r.onclick=()=>{if(!R)return;F.addDoc(F.collection(R.ref,'reports'),{reporterUid:me.uid,targetUid:o.uid,targetName:name.slice(0,30),text:text.slice(0,200),at:Date.now()}).catch(()=>{});
     d.innerHTML='';const s=document.createElement('i');s.textContent='You reported this message. The host has been told.';d.append(s)};
@@ -524,7 +526,7 @@ async function boot(){
   ids.forEach(id=>{
    const r=document.createElement('div');r.className='mem';
    const name=R.members[id].name||'Anonymous';
-   const nm=document.createElement('span');nm.textContent=name;
+   const nm=document.createElement('span');nm.textContent=name;{const tg=tagEl(id);if(tg)nm.append(tg)}
    const acts=document.createElement('span');acts.className='acts';
    const f=document.createElement('button');f.className='fbtn';
    if(isFriend(id)){f.textContent='Friends';f.disabled=true}
