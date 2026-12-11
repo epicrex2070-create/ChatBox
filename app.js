@@ -70,13 +70,14 @@ const THEMES=[
  T('midnight','Midnight',true,           ['#080e20','#101934','#162145','#1d2b57','#2a3a72','#3b4f94','#e8edff','#9db0ff','#4a63e7','#3a52d1','#ffffff','#aab7e8','#94a3d9','#8393c9','#2c3a6b','#ff9a9a','#6ee7a0']),
  T('crimson-black','Crimson & Black',true,['#0e0808','#1a1010','#241616','#2f1c1c','#432727','#5c3636','#fbeaea','#ff8a8a','#c62828','#a61f1f','#ffffff','#e0b4b4','#c99a9a','#b58383','#3d2525','#ffb3b3','#6ee7a0']),
 ];
-const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
-const toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
-const mix=(a,b,t)=>{const x=hx(a),y=hx(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
-const lum=c=>{const [r,g,b]=hx(c).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
-const ratio=(a,b)=>{const l1=lum(a),l2=lum(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};
+function hx(c){return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16))}
+function toHex(a){return '#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('')}
+function mix(a,b,t){const x=hx(a),y=hx(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))}
+function lum(c){const [r,g,b]=hx(c).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b}
+function ratio(a,b){const l1=lum(a),l2=lum(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)}
 function applyTheme(id,save){
- const t=id==='custom'?customTheme():(THEMES.find(x=>x.id===id)||THEMES[0]),r=document.documentElement.style;
+ let t;try{t=id==='custom'?customTheme():(THEMES.find(x=>x.id===id)||THEMES[0])}catch(e){t=THEMES[0]}
+ const r=document.documentElement.style;
  TK.forEach(k=>r.removeProperty('--'+k));
  TK.forEach(k=>{if(t.v[k])r.setProperty('--'+k,t.v[k])});
  r.colorScheme=t.dark?'dark':'light';
@@ -97,9 +98,23 @@ function applyTheme(id,save){
 
 function customTheme(){
  let s={};try{s=JSON.parse(localStorage.getItem('tw-custom'))||{}}catch(e){}
- const pri=s.pri||'#7c3aed',bg=s.bg||'#f2eeff',dark=lum(bg)<.25;
+ const pri=/^#[0-9a-f]{6}$/i.test(s.pri)?s.pri:'#7c3aed',bg=/^#[0-9a-f]{6}$/i.test(s.bg)?s.bg:'#f2eeff',dark=lum(bg)<.25;
  const W='#ffffff',K='#000000';
  let v;
+ if(/^#[0-9a-f]{6}$/i.test(s.panel||'')){
+  const sf=s.panel,pd=lum(sf)<.25;
+  if(!pd){
+   let acc=pri;for(let i=0;i<12&&ratio(acc,sf)<4.5;i++)acc=mix(acc,K,.15);
+   let ink=mix(pri,K,.78);for(let i=0;i<8&&ratio(ink,sf)<7;i++)ink=mix(ink,K,.2);
+   v={bg,surf:sf,soft:mix(sf,pri,.05),soft2:mix(sf,pri,.1),line:mix(sf,pri,.2),line2:mix(sf,pri,.32),ink,acc,pri,prih:mix(pri,K,.2),
+      onpri:ratio(pri,W)>=3?W:K,mut:mix(ink,sf,.3),mut2:mix(ink,sf,.4),mut3:mix(ink,sf,.5),dis:mix(sf,pri,.25),err:'#c0262d',okc:'#12804a'};
+  }else{
+   let acc=pri;for(let i=0;i<12&&ratio(acc,sf)<4.5;i++)acc=mix(acc,W,.2);
+   v={bg,surf:sf,soft:mix(sf,W,.07),soft2:mix(sf,W,.12),line:mix(sf,W,.22),line2:mix(sf,W,.32),ink:mix(pri,W,.9),acc,pri,prih:mix(pri,K,.2),
+      onpri:ratio(pri,W)>=3?W:K,mut:mix(pri,W,.7),mut2:mix(pri,W,.6),mut3:mix(pri,W,.5),dis:mix(sf,W,.25),err:'#ff9a9a',okc:'#6ee7a0'};
+  }
+  return {id:'custom',name:'Custom',dark:pd,v};
+ }
  if(!dark){
   let acc=pri;for(let i=0;i<12&&ratio(acc,W)<4.5;i++)acc=mix(acc,K,.15);
   const ink=mix(pri,K,.78);
@@ -117,10 +132,12 @@ function customTheme(){
  b.type='button';b.className='sw custom';b.dataset.id='custom';b.title='Custom colours';b.setAttribute('aria-label','Custom theme');
  b.onclick=()=>{applyTheme('custom',true);document.getElementById('customPanel').classList.remove('hide')};box.append(b);
  let s={};try{s=JSON.parse(localStorage.getItem('tw-custom'))||{}}catch(e){}
- const P=document.getElementById('cPri'),B=document.getElementById('cBg');
- if(s.pri)P.value=s.pri;if(s.bg)B.value=s.bg;
- const upd=()=>{try{localStorage.setItem('tw-custom',JSON.stringify({pri:P.value,bg:B.value}))}catch(e){}applyTheme('custom',true)};
- P.oninput=upd;B.oninput=upd;
+ const P=document.getElementById('cPri'),B=document.getElementById('cBg'),N=document.getElementById('cPan'),NA=document.getElementById('cPanAuto');
+ let usePanel=!!s.panel;
+ if(s.pri)P.value=s.pri;if(s.bg)B.value=s.bg;if(s.panel)N.value=s.panel;
+ const sync=()=>{NA.style.opacity=usePanel?'1':'.55';NA.textContent=usePanel?'Auto':'Auto (on)'};
+ const upd=()=>{try{const o={pri:P.value,bg:B.value};if(usePanel)o.panel=N.value;localStorage.setItem('tw-custom',JSON.stringify(o))}catch(e){}sync();applyTheme('custom',true)};
+ P.oninput=upd;B.oninput=upd;N.oninput=()=>{usePanel=true;upd()};NA.onclick=()=>{usePanel=false;upd()};sync();
  document.getElementById('cReset').onclick=()=>{document.getElementById('customPanel').classList.add('hide');applyTheme('original',true)};
  let cur='original';try{cur=localStorage.getItem('tw-theme')||'original'}catch(e){}
  if(cur==='custom'){document.getElementById('customPanel').classList.remove('hide');applyTheme('custom',false)}
