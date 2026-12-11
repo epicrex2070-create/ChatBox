@@ -110,6 +110,10 @@ input:focus{box-shadow:0 0 0 3px var(--line2)}
 .vtop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .vbtns{display:flex;gap:8px;flex-wrap:wrap}
 .vbtns button{padding:6px 14px;font-size:14px}
+.vwarn{font-size:12px;color:var(--mut);margin:8px 0 0}
+.vopt{display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:600;margin:6px 0 10px;color:var(--ink)}
+.vopt input{width:auto;margin:3px 0 0}
+.vlist .rep{margin-left:6px}
 .vlist{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mut);min-height:4px}
 .vlist span{background:var(--soft2);border:2px solid var(--line2);border-radius:10px;padding:2px 8px}
 .fbtn{border:2px solid var(--acc);background:var(--surf);color:var(--acc);border-radius:10px;padding:4px 10px;font-size:13px;font-weight:600}
