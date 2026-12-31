@@ -6,11 +6,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f8ff">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>ChatBox</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div class="side" id="side">
@@ -67,6 +69,7 @@
 <p class="sm">Only swap codes with people you know in real life. A code works for 2 hours, and you choose who to accept.</p>
 <button class="ghost" id="codeMake" style="width:100%">Make my friend code</button>
 <p style="text-align:center"><span class="code" id="codeOut"></span></p>
+<div id="qr"></div>
 <button class="x" id="codeOff" style="font-size:13px;text-decoration:underline">Turn off my code</button>
 <input type="text" id="codeIn" placeholder="Their friend code" maxlength="14" autocomplete="off">
 <p class="err" id="pErr" style="margin:0 0 8px"></p>
@@ -78,8 +81,12 @@
 Theme: <span id="themeName">Original</span>
 </div>
 <div class="swatches" id="swatches"></div>
+<label class="sm" style="display:block;margin-top:12px">Background picture (PNG, JPEG or GIF)
+<input type="file" id="bgFile" accept="image/png,image/jpeg,image/gif" style="display:block;max-width:100%;margin-top:6px"></label>
+<button class="ghost hide" id="bgOff" type="button" style="font-size:13px">Remove picture</button>
+<p class="err" id="bgErr" style="margin:0"></p>
 <div id="customPanel" class="hide cpanel">
-<label>Main colour <input type="color" id="cPri" value="#7c3aed"></label> <label>Background <input type="color" id="cBg" value="#f2eeff"></label> <label>Panels <span style="display:flex;align-items:center;gap:6px"><button type="button" class="ghost mini" id="cPanAuto">Auto</button><input type="color" id="cPan" value="#ffffff"></span></label> <button type="button" class="ghost" id="cReset" style="padding:6px 12px;font-size:13px">Reset to Original</button>
+<label>Buttons and headings <input type="color" id="cPri" value="#7c3aed"></label> <label>Phone bars and tint <input type="color" id="cBg" value="#f2eeff"></label> <label>Background <span style="display:flex;align-items:center;gap:6px"><button type="button" class="ghost mini" id="cPanAuto">Auto</button><input type="color" id="cPan" value="#ffffff"></span></label> <button type="button" class="ghost" id="cReset" style="padding:6px 12px;font-size:13px">Reset to Original</button>
 </div>
 </div>
 </div>
@@ -196,6 +203,7 @@ window.addEventListener('error',function(e){if(e&&e.filename&&/app\.js/.test(e.f
 window.addEventListener('load',function(){setTimeout(function(){if(!window.__chatboxOK)bar('ChatBox did not start. app.js is missing, misnamed, or cut off. Check that it ends with: END OF app.js')},4000)});
 })();
 </script>
-<script type="module" src="app.js?v=12"></script>
+<script src="qrcode.js"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>
