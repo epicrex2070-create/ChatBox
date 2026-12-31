@@ -171,3 +171,15 @@ input:focus{box-shadow:0 0 0 2px var(--acc)}
  .mem{flex-wrap:wrap}.mem .acts{flex-wrap:wrap}
  .top>span{flex-wrap:wrap}
 }
+
+#qr svg{display:block;width:200px;height:200px;margin:0 auto 10px;background:#fff;border-radius:12px}
+/* phone status bar and home bar areas follow the Background colour */
+body::before,body::after{content:"";position:fixed;left:0;right:0;z-index:50;background:var(--bg);pointer-events:none}
+body::before{top:0;height:env(safe-area-inset-top,0px)}
+body::after{bottom:0;height:env(safe-area-inset-bottom,0px)}
+
+/* picture background: repeats to fill the screen; panels stay mostly solid so text is readable */
+body.picbg{background-repeat:repeat;background-position:top left}
+body.picbg .side,body.picbg .card{background:color-mix(in srgb,var(--surf) 82%,transparent)}
+body.picbg .box{background:transparent}
+body.picbg .m.them{background:var(--soft2)}
