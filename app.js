@@ -251,8 +251,8 @@ async function boot(){
     else reqIn.push({fromUid:id,fromName:name,viaCode:!!x.code})});
    renderPeople();renderReqs();renderMembers();vUI()},()=>{}));
   renderPeople();renderInvites();renderReqs()}
- function stopUser(){GROUP='minor';unsubUser.forEach(f=>f());unsubUser=[];leaveRoom();invites=[];friends=[];blocked=[];blockedSet=new Set();reqIn=[];reqOut=[];invitesU=[]}
- function mergeInv(){const seen=new Set();const seenKey=new Set();invites=invitesU.filter(i=>Date.now()-i.at<1800000&&!blockedSet.has(i.fromUid)&&!seen.has(i.id)&&seen.add(i.id)&&!seenKey.has(i.fromUid+'|'+i.code)&&seenKey.add(i.fromUid+'|'+i.code));renderInvites()}
+ function stopUser(){stopRing();rang.clear();told.clear();GROUP='minor';unsubUser.forEach(f=>f());unsubUser=[];leaveRoom();invites=[];friends=[];blocked=[];blockedSet=new Set();reqIn=[];reqOut=[];invitesU=[]}
+ function mergeInv(){const seen=new Set();const seenKey=new Set();invites=[...invitesU].sort((a,b)=>b.at-a.at).filter(i=>Date.now()-i.at<1800000&&!blockedSet.has(i.fromUid)&&!seen.has(i.id)&&seen.add(i.id)&&!seenKey.has(i.fromUid+'|'+i.code)&&seenKey.add(i.fromUid+'|'+i.code));renderInvites()}
 
  /* ---------- friend codes & friends list ---------- */
  const HOURS2=7200000,dash=c=>c.match(/.{1,4}/g).join('-');
@@ -291,7 +291,38 @@ async function boot(){
   try{await F.addDoc(F.collection(db,'invites'),{...to,fromUid:me.uid,fromName:profile.name,code:R.code,group:profile.group,at:Date.now()});
    btn.className='logo sent';btn.textContent='Invited ✓'}
   catch(x){btn.textContent='!';btn.title='Could not send, try again'}}
+ /* ---------- ringing & notifications ---------- */
+ let actx=null,ringT=null,ringId=null,swReg=null;const rang=new Set(),told=new Set();
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{});
+ document.addEventListener('pointerdown',()=>{try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}});
+ function notify(title,body,tag){
+  if(!('Notification' in window)||Notification.permission!=='granted'||document.visibilityState==='visible')return;
+  const o={body,tag,icon:'icon.png',vibrate:[400,200,400],requireInteraction:true};
+  if(swReg)swReg.showNotification(title,o).catch(()=>{});else{try{new Notification(title,o)}catch(e){}}}
+ function beep(){
+  if(navigator.vibrate)navigator.vibrate([400,200,400]);
+  if(!actx)return;
+  [0,.45].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=660;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.3)})}
+ function stopRing(){clearInterval(ringT);ringId=null;if(navigator.vibrate)navigator.vibrate(0);const el=$('ring');if(el)el.remove()}
+ function ringCheck(){
+  if(ringId&&!invites.some(i=>i.id===ringId))stopRing();
+  const i=invites.find(x=>!rang.has(x.id)&&Date.now()-x.at<60000);
+  if(!i||ringId)return;
+  rang.add(i.id);ringId=i.id;const who=String(i.fromName||'Someone').slice(0,30);
+  const el=document.createElement('div');el.id='ring';el.setAttribute('role','alertdialog');
+  el.innerHTML='<div><b></b><p>is inviting you to chat</p><button class="yes">Join</button> <button class="no">Decline</button></div>';
+  el.querySelector('b').textContent=who;
+  const done=()=>{F.deleteDoc(F.doc(db,'invites',i.id)).catch(()=>{});stopRing()};
+  el.querySelector('.yes').onclick=()=>{done();enter(String(i.code))};
+  el.querySelector('.no').onclick=done;
+  document.body.append(el);beep();let n=0;ringT=setInterval(()=>{if(++n>20)stopRing();else beep()},1500);
+  notify(who+' is inviting you','Tap to open ChatBox','invite')}
+ $('notifyBtn').onclick=async()=>{const b=$('notifyBtn');
+  if(!('Notification' in window)){b.textContent='On iPhone, first add ChatBox to your Home Screen';return}
+  const p=await Notification.requestPermission();b.textContent=p==='granted'?'Notifications on':'Notifications are blocked in your settings'};
+ $('toFriends').onclick=()=>$('side').scrollIntoView({behavior:'smooth'});
  function renderInvites(){
+  ringCheck();
   $('invWrap').classList.toggle('hide',!invites.length);
   const box=$('invList');box.innerHTML='';
   invites.forEach(i=>{
@@ -337,6 +368,7 @@ async function boot(){
   catch(x){$('modNote').textContent='Could not send the friend request.'}}
  function renderReqs(){
   const shown=reqIn.filter(r=>!blockedSet.has(r.fromUid));
+  shown.forEach(r=>{if(!told.has(r.fromUid)){told.add(r.fromUid);notify('New friend request',String(r.fromName).slice(0,30),'friend')}});
   $('reqWrap').classList.toggle('hide',!shown.length);
   const box=$('reqList');box.innerHTML='';
   shown.forEach(r=>{
