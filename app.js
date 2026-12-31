@@ -620,13 +620,32 @@ async function boot(){
    l.append(s)});
   if(!may&&minor)vErr('Voice in this room is for friends of the host.');
  }
- const sendReport=r=>{
-  if(!me)return Promise.reject(new Error('Sign in to report a user.'));
-  return F.addDoc(F.collection(db,'ownerReports'),{
-   ...r,roomId:R?R.id:null,reporterName:profile&&profile.name||'User',
-   createdAt:F.serverTimestamp()
+ const sendReport = (r) => {
+  if (!me) {
+    return Promise.reject(new Error('Sign in to report a user.'));
+  }
+
+  if (!r || !r.targetUid) {
+    return Promise.reject(new Error('The reported account could not be identified.'));
+  }
+
+  const reporterEmail = String(me.email || '').trim().toLowerCase();
+
+  return F.addDoc(F.collection(db, 'ownerReports'), {
+    reporterUid: me.uid,
+    reporterName: String(profile?.name || 'User'),
+    reporterEmail: reporterEmail,
+
+    targetUid: r.targetUid,
+    targetName: String(r.targetName || 'Unknown'),
+
+    text: String(r.text || 'No reason provided').slice(0, 1000),
+
+    roomId: R ? R.id : null,
+    at: Date.now(),
+    createdAt: F.serverTimestamp()
   });
- };
+};
  const vErr=t=>{$('vErr').textContent=t||'';};
  function vSend(ref,to,type,data){return F.addDoc(F.collection(ref,'signals'),{from:me.uid,to,type,data:JSON.stringify(data),at:Date.now()}).catch(()=>{})}
  function vClosePeer(id){
@@ -786,23 +805,119 @@ async function boot(){
    $('ownerModNote').textContent='Permanent ban saved for '+email+'.';
   }catch(e){$('ownerModNote').textContent=e&&e.message?e.message:'Could not ban this email. Check the owner-only Firestore rules.'}
  }
- function renderOwnerReports(){
-  const box=$('ownerReports');if(!box||!isOwner(me&&me.uid))return;
-  box.innerHTML='';
-  if(!ownerReports.length){box.textContent='No reports right now.';return}
-  ownerReports.forEach(rp=>{
-   const card=document.createElement('div');card.className='owner-report';
-   const head=document.createElement('b');head.textContent='Reported account: '+String(rp.targetName||'Unknown').slice(0,50);
-   const detail=document.createElement('p');detail.textContent=String(rp.text||'No report details supplied').slice(0,500);
-   const meta=document.createElement('small');meta.textContent='Reporter: '+String(rp.reporterName||rp.reporterUid||'Unknown')+' · Account ID: '+String(rp.targetUid||'Unknown');
-   const actions=document.createElement('div');actions.className='owner-report-actions';
-   const ban=document.createElement('button');ban.className='kick';ban.type='button';ban.textContent='Permanently ban email';
-   ban.disabled=!rp.targetUid;ban.onclick=()=>banReportedUser(rp.targetUid,rp.id);
-   const dismiss=document.createElement('button');dismiss.className='dis';dismiss.type='button';dismiss.textContent='Dismiss report';
-   dismiss.onclick=()=>F.deleteDoc(F.doc(db,'ownerReports',rp.id)).catch(()=>{$('ownerModNote').textContent='Could not dismiss report.'});
-   actions.append(ban,dismiss);card.append(head,detail,meta,actions);box.append(card);
-  });
- }
+async function renderOwnerReports() {
+  const box = $('ownerReports');
+
+  if (!box || !isOwner(me && me.uid)) return;
+
+  box.innerHTML = '';
+
+  if (!ownerReports.length) {
+    box.textContent = 'No reports right now.';
+    return;
+  }
+
+  for (const rp of ownerReports) {
+    const card = document.createElement('div');
+    card.className = 'owner-report';
+
+    const head = document.createElement('b');
+    head.textContent =
+      'Reported account: ' +
+      String(rp.targetName || 'Unknown').slice(0, 50);
+
+    const targetEmail = document.createElement('p');
+    targetEmail.textContent = 'Reported email: Loading...';
+
+    const reporterEmail = document.createElement('p');
+    reporterEmail.textContent =
+      'Reporter email: ' +
+      String(rp.reporterEmail || 'Unavailable');
+
+    const detail = document.createElement('p');
+    detail.textContent =
+      'Report reason: ' +
+      String(rp.text || 'No report details supplied').slice(0, 500);
+
+    const meta = document.createElement('small');
+    meta.textContent =
+      'Reporter: ' +
+      String(rp.reporterName || rp.reporterUid || 'Unknown') +
+      ' · Account ID: ' +
+      String(rp.targetUid || 'Unknown');
+
+    const actions = document.createElement('div');
+    actions.className = 'owner-report-actions';
+
+    const ban = document.createElement('button');
+    ban.className = 'kick';
+    ban.type = 'button';
+    ban.textContent = 'Permanently ban email';
+    ban.disabled = !rp.targetUid;
+
+    ban.onclick = () => {
+      banReportedUser(rp.targetUid, rp.id);
+    };
+
+    const dismiss = document.createElement('button');
+    dismiss.className = 'dis';
+    dismiss.type = 'button';
+    dismiss.textContent = 'Dismiss report';
+
+    dismiss.onclick = async () => {
+      dismiss.disabled = true;
+
+      try {
+        await F.deleteDoc(
+          F.doc(db, 'ownerReports', rp.id)
+        );
+      } catch (e) {
+        const note = $('ownerModNote');
+        if (note) {
+          note.textContent = 'Could not dismiss report.';
+        }
+        dismiss.disabled = false;
+      }
+    };
+
+    actions.append(ban, dismiss);
+
+    card.append(
+      head,
+      targetEmail,
+      reporterEmail,
+      detail,
+      meta,
+      actions
+    );
+
+    box.append(card);
+
+    // Retrieve the reported user's private email.
+    if (rp.targetUid) {
+      try {
+        const emailDoc = await F.getDoc(
+          F.doc(db, 'accountEmails', rp.targetUid)
+        );
+
+        if (emailDoc.exists()) {
+          targetEmail.textContent =
+            'Reported email: ' +
+            String(emailDoc.data().email || 'Unavailable');
+        } else {
+          targetEmail.textContent =
+            'Reported email: Not available';
+        }
+      } catch (e) {
+        targetEmail.textContent =
+          'Reported email: Could not retrieve email';
+      }
+    } else {
+      targetEmail.textContent =
+        'Reported email: No account ID supplied';
+    }
+  }
+}
 
  $('settingsBtn').onclick=()=>{$('settingsPanel').classList.toggle('hide');renderMembers()};
 
