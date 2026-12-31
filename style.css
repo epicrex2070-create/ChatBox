@@ -152,3 +152,22 @@ input:focus{box-shadow:0 0 0 2px var(--acc)}
  .side{flex:0 0 340px;padding:16px 12px;border-right:1px solid var(--line)}
  .card{padding:16px 20px}
 }
+
+#ring{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px}
+#ring>div{background:var(--surf);color:var(--ink);border-radius:20px;padding:30px;text-align:center;width:min(100%,340px)}
+#ring b{font-size:24px;word-break:break-word}
+#ring button{color:#fff;border:0;min-width:110px;min-height:48px}
+#ring .yes{background:#12804a}#ring .no{background:#c0262d}
+#toFriends{display:none}
+@media(max-width:700px){
+ #toFriends{display:block}
+ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);gap:0}
+ .side{border-top:1px solid var(--line)}
+ .card{padding:14px 12px}
+ body:has(#loginView:not(.hide),#verifyView:not(.hide),#setupView:not(.hide)) .side{order:0}
+ #chatView{height:calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ .m{max-width:88%}
+ .rep{padding:6px 2px;font-size:12px}
+ .mem{flex-wrap:wrap}.mem .acts{flex-wrap:wrap}
+ .top>span{flex-wrap:wrap}
+}
