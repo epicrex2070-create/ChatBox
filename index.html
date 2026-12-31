@@ -60,10 +60,11 @@
 <div class="sec">Friends</div>
 <div id="people"></div>
 <div class="add">
-<p class="sm">Only swap codes with people you know in real life. Codes last 15 minutes.</p>
+<p class="sm">Only swap codes with people you know in real life. A code works for 2 hours, and you choose who to accept.</p>
 <button class="ghost" id="codeMake" style="width:100%">Make my friend code</button>
 <p style="text-align:center"><span class="code" id="codeOut"></span></p>
-<input type="text" id="codeIn" placeholder="Their friend code" maxlength="12" autocomplete="off">
+<button class="x" id="codeOff" style="font-size:13px;text-decoration:underline">Turn off my code</button>
+<input type="text" id="codeIn" placeholder="Their friend code" maxlength="14" autocomplete="off">
 <p class="err" id="pErr" style="margin:0 0 8px"></p>
 <button class="primary" id="codeUse" style="width:100%">Send friend request</button>
 </div>
@@ -186,6 +187,6 @@ window.addEventListener('error',function(e){if(e&&e.filename&&/app\.js/.test(e.f
 window.addEventListener('load',function(){setTimeout(function(){if(!window.__chatboxOK)bar('ChatBox did not start. app.js is missing, misnamed, or cut off. Check that it ends with: END OF app.js')},4000)});
 })();
 </script>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>
