@@ -7,6 +7,8 @@ const views=['home','createView','joinView','chatView'];
 const show=v=>views.forEach(x=>$(x).classList.toggle('hide',x!==v));
 let GROUP='minor';const myGroup=()=>GROUP;
 const TAGS={'Pc27rI0M3MPftFkTMDTtyb7RBQk2':['Owner','owner'],'QQxgpgFLnbSgvVdhpkWw3f0KWxE2':['Owner','owner'],'gHfdQxrPWBVeziaG04P0TX8pm6k2':['Beta tester','beta']};
+const OWNER_UIDS=new Set(['Pc27rI0M3MPftFkTMDTtyb7RBQk2','QQxgpgFLnbSgvVdhpkWw3f0KWxE2']);
+const isOwner=uid=>OWNER_UIDS.has(uid);
 const tagEl=uid=>{const t=TAGS[uid];if(!t)return null;const s=document.createElement('span');s.className='tag '+t[1];s.textContent=t[0];return s};
 const KICK_MS=3600000; /* a kick lasts one hour */
 const kickedNow=(d,u)=>!!(d&&d.kicks&&Number(d.kicks[u])>Date.now());
@@ -157,6 +159,65 @@ function customTheme(){
  if(cur==='custom'){document.getElementById('customPanel').classList.remove('hide');applyTheme('custom',false)}
 })();
 
+
+/* ---------- custom background picture ---------- */
+(function setupBackgroundPicture(){
+ const fileInput=$('bgFile'),off=$('bgOff'),error=$('bgErr');
+ if(!fileInput||!off||!error)return;
+ const KEY='chatbox-background-picture-v1';
+ function apply(data){
+  if(data){
+   document.body.style.backgroundImage='url("'+data+'")';
+   document.body.classList.add('picbg');
+   off.classList.remove('hide');
+  }else{
+   document.body.style.backgroundImage='';
+   document.body.classList.remove('picbg');
+   off.classList.add('hide');
+  }
+ }
+ try{const saved=localStorage.getItem(KEY);if(saved)apply(saved)}catch(e){}
+ fileInput.addEventListener('change',()=>{
+  const file=fileInput.files&&fileInput.files[0];error.textContent='';
+  if(!file)return;
+  if(!/^image\/(png|jpeg|gif)$/.test(file.type)){
+   error.textContent='Please choose a PNG, JPEG or GIF image.';fileInput.value='';return;
+  }
+  if(file.size>15*1024*1024){
+   error.textContent='That picture is too large. Please choose an image under 15 MB.';fileInput.value='';return;
+  }
+  const reader=new FileReader();
+  reader.onerror=()=>{error.textContent='Could not read that picture. Try another file.'};
+  reader.onload=()=>{
+   const img=new Image();
+   img.onerror=()=>{error.textContent='That image could not be opened.'};
+   img.onload=()=>{
+    try{
+     const max=1500,scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+     const canvas=document.createElement('canvas');
+     canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+     canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+     const ctx=canvas.getContext('2d');
+     ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+     ctx.drawImage(img,0,0,canvas.width,canvas.height);
+     // A compact JPEG keeps the saved preference small; GIFs use their first frame.
+     const data=canvas.toDataURL('image/jpeg',0.82);
+     apply(data);
+     try{localStorage.setItem(KEY,data);error.textContent='Background picture applied and saved.'}
+     catch(e){error.textContent='Background picture applied, but this browser could not save it for next time.'}
+    }catch(e){error.textContent='Could not apply that picture. Try a smaller image.'}
+   };
+   img.src=String(reader.result);
+  };
+  reader.readAsDataURL(file);
+ });
+ off.addEventListener('click',()=>{
+  apply('');
+  try{localStorage.removeItem(KEY)}catch(e){}
+  fileInput.value='';error.textContent='Background picture removed.';
+ });
+})();
+
 async function boot(){
  let F;
  /*LOAD*/
@@ -172,6 +233,7 @@ async function boot(){
  let blocked=[],blockedSet=new Set();
  let friends=[],reqIn=[],reqOut=[],invitesU=[];
  let R=null,roomUnsubs=[],reportUnsub=null,hb=null,reports=[],seenMsgs=new Set();
+ let ownerReports=[],ownerReportUnsub=null,banWatchUnsub=null;
  const panels=['loginView','verifyView','setupView','peopleView'];
  const panel=p=>panels.forEach(x=>$(x).classList.toggle('hide',x!==p));
  const authErr=x=>{const c=(x&&x.code)||'';
@@ -219,15 +281,39 @@ async function boot(){
   if(!$('age13').checked){$('sErr').textContent='ChatBox is for ages 13 and up. Please confirm you are 13 or older.';return}
   if(!pick){$('sErr').textContent='Please choose your age group.';return}
   const group=pick.value==='minor'?'minor':'adult',data={name:n,group,createdAt:Date.now()};
-  try{await F.setDoc(F.doc(db,'users',me.uid),data);profile=data;$('sErr').textContent='';startUser()}
-  catch(x){$('sErr').textContent='Could not save your profile. Check that the Firestore rules are published.'}};
+  try{
+   await F.setDoc(F.doc(db,'users',me.uid),data);
+   try{await F.setDoc(F.doc(db,'accountEmails',me.uid),{email:String(me.email||'').trim().toLowerCase(),updatedAt:Date.now()},{merge:true})}catch(e){}
+   profile=data;$('sErr').textContent='';startUser()
+  }catch(x){$('sErr').textContent='Could not save your profile. Check that the Firestore rules are published.'}};
 
  F.onAuthStateChanged(auth,async u=>{
   stopUser();me=u;profile=null;
   if(!u){panel('loginView');refreshHome();return}
   await afterAuth(u)});
  async function afterAuth(u){
+  // The ban registry is checked before any ChatBox area is opened.
+  try{
+   const email=String(u.email||'').trim().toLowerCase();
+   const [emailBan,uidBan]=await Promise.all([
+    email?F.getDoc(F.doc(db,'bannedEmails',email)):Promise.resolve({exists:()=>false}),
+    F.getDoc(F.doc(db,'bannedAccounts',u.uid))
+   ]);
+   if(emailBan.exists()||uidBan.exists()){
+    await F.signOut(auth);
+    panel('loginView');
+    $('lErr').textContent='This account has been permanently banned from ChatBox.';
+    return;
+   }
+  }catch(e){
+   await F.signOut(auth).catch(()=>{});
+   panel('loginView');
+   $('lErr').textContent='ChatBox could not check the safety ban list. Please try again later or contact the site owner.';
+   return;
+  }
   if(!u.emailVerified){$('vEmail').textContent=u.email;$('vErr').textContent='';panel('verifyView');return}
+  // Keep email addresses in a private owner-readable collection, not public profiles.
+  try{await F.setDoc(F.doc(db,'accountEmails',u.uid),{email:String(u.email||'').trim().toLowerCase(),updatedAt:Date.now()},{merge:true})}catch(e){}
   try{const s=await F.getDoc(F.doc(db,'users',u.uid));profile=s.exists()?s.data():null}
   catch(e){panel('loginView');$('lErr').textContent='Signed in, but your profile could not be read. Check that the Firestore rules are published.';return}
   if(!profile){panel('setupView');return}
@@ -237,6 +323,21 @@ async function boot(){
  const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000));return m>=60?'about an hour':m+' minute'+(m>1?'s':'')};
  function startUser(){
   GROUP=profile.group;
+  if(banWatchUnsub){banWatchUnsub();banWatchUnsub=null}
+  banWatchUnsub=F.onSnapshot(F.doc(db,'bannedAccounts',me.uid),s=>{
+   if(s.exists()){F.signOut(auth).catch(()=>{});$('lErr').textContent='This account has been permanently banned from ChatBox.'}
+  },()=>{});
+  const owner=isOwner(me.uid);
+  $('ownerModWrap').classList.toggle('hide',!owner);
+  if(owner){
+   if(ownerReportUnsub)ownerReportUnsub();
+   ownerReportUnsub=F.onSnapshot(F.query(F.collection(db,'ownerReports'),F.orderBy('at','desc'),F.limit(100)),s=>{
+    ownerReports=s.docs.map(d=>({id:d.id,...d.data()}));renderOwnerReports()
+   },()=>{$('ownerReports').textContent='Could not load reports. Check the owner-only Firestore rules.'});
+  }else{
+   ownerReports=[];
+   if(ownerReportUnsub){ownerReportUnsub();ownerReportUnsub=null}
+  }
   $('meLabel').textContent=profile.name+' · '+me.email;{const old=$('meLabel').querySelector('.tag');if(old)old.remove();const tg=tagEl(me.uid);if(tg)$('meLabel').append(tg)}
   $('groupInfo').textContent='Group: '+GL[profile.group]+'. You can only chat with people in your group.';
   panel('peopleView');refreshHome();
@@ -251,20 +352,79 @@ async function boot(){
     else reqIn.push({fromUid:id,fromName:name,viaCode:!!x.code})});
    renderPeople();renderReqs();renderMembers();vUI()},()=>{}));
   renderPeople();renderInvites();renderReqs()}
- function stopUser(){stopRing();rang.clear();told.clear();GROUP='minor';unsubUser.forEach(f=>f());unsubUser=[];leaveRoom();invites=[];friends=[];blocked=[];blockedSet=new Set();reqIn=[];reqOut=[];invitesU=[]}
+ function stopUser(){
+  stopRing();rang.clear();told.clear();GROUP='minor';
+  unsubUser.forEach(f=>f());unsubUser=[];
+  if(ownerReportUnsub){ownerReportUnsub();ownerReportUnsub=null}
+  if(banWatchUnsub){banWatchUnsub();banWatchUnsub=null}
+  ownerReports=[];const ownerBox=$('ownerReports');if(ownerBox)ownerBox.innerHTML='';
+  $('ownerModWrap').classList.add('hide');
+  leaveRoom();invites=[];friends=[];blocked=[];blockedSet=new Set();reqIn=[];reqOut=[];invitesU=[]
+ }
  function mergeInv(){const seen=new Set();const seenKey=new Set();invites=[...invitesU].sort((a,b)=>b.at-a.at).filter(i=>Date.now()-i.at<1800000&&!blockedSet.has(i.fromUid)&&!seen.has(i.id)&&seen.add(i.id)&&!seenKey.has(i.fromUid+'|'+i.code)&&seenKey.add(i.fromUid+'|'+i.code));renderInvites()}
 
  /* ---------- friend codes & friends list ---------- */
  const HOURS2=7200000,dash=c=>c.match(/.{1,4}/g).join('-');
  const myCode=()=>F.doc(db,'users',me.uid,'settings','code');
- $('codeMake').onclick=async()=>{const c=rnd(12);
-  try{await F.writeBatch(db)
+ let currentQrSvg='';
+ function drawFriendQr(code){
+  const qrBox=$('qr');
+  if(!window.qrcode)throw new Error('The QR code library did not load. Check that qrcode.js is beside index.html.');
+  const qr=window.qrcode(0,'M');
+  qr.addData(String(code));
+  qr.make();
+  const svg=qr.createSvgTag({cellSize:6,margin:4,scalable:true,alt:'ChatBox friend code QR code',title:'ChatBox friend code'});
+  qrBox.innerHTML=svg;
+  const node=qrBox.querySelector('svg');
+  if(!node)throw new Error('The QR code could not be drawn.');
+  node.setAttribute('width','220');node.setAttribute('height','220');
+  currentQrSvg=new XMLSerializer().serializeToString(node);
+  qrBox.classList.add('hide');
+  $('qrToggle').classList.remove('hide');
+  $('qrToggle').textContent='Show QR code';
+  $('qrDownload').classList.remove('hide');
+ }
+ $('qrToggle').onclick=()=>{
+  const hidden=$('qr').classList.toggle('hide');
+  $('qrToggle').textContent=hidden?'Show QR code':'Hide QR code';
+ };
+ $('qrDownload').onclick=()=>{
+  if(!currentQrSvg){$('pErr').textContent='Make a friend code first.';return}
+  const blob=new Blob([currentQrSvg],{type:'image/svg+xml;charset=utf-8'});
+  const url=URL.createObjectURL(blob),img=new Image();
+  img.onload=()=>{
+   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1024,1024);
+   ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0,1024,1024);
+   canvas.toBlob(png=>{
+    URL.revokeObjectURL(url);
+    if(!png){$('pErr').textContent='Could not export the QR code as PNG.';return}
+    const link=document.createElement('a'),pngUrl=URL.createObjectURL(png);
+    link.href=pngUrl;link.download='chatbox-friend-code.png';document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(pngUrl),1000);
+   },'image/png');
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);$('pErr').textContent='Could not export the QR code as PNG.'};
+  img.src=url;
+ };
+ $('codeMake').onclick=async()=>{
+  const c=rnd(12);$('pErr').textContent='';
+  try{
+   await F.writeBatch(db)
     .set(F.doc(db,'friendCodes',c),{uid:me.uid,name:profile.name,group:profile.group,createdAt:F.serverTimestamp()})
     .set(myCode(),{code:c}).commit();
-   $('codeOut').textContent=dash(c);$('pErr').textContent='Write it down. It works for 2 hours.'}
-  catch(x){$('pErr').textContent='Could not make a code. Try again.'}};
- $('codeOff').onclick=async()=>{try{await F.deleteDoc(myCode());$('codeOut').textContent='';$('pErr').textContent='Your code is turned off.'}
-  catch(x){$('pErr').textContent='Could not turn off the code. Try again.'}};
+   $('codeOut').textContent=dash(c);
+   drawFriendQr(c);
+   $('pErr').textContent='Write it down. It works for 2 hours.';
+  }catch(x){$('pErr').textContent=x&&x.message?x.message:'Could not make a code. Try again.'}
+ };
+ $('codeOff').onclick=async()=>{try{
+  const saved=await F.getDoc(myCode());
+  if(saved.exists()&&saved.data().code)await F.deleteDoc(F.doc(db,'friendCodes',saved.data().code));
+  await F.deleteDoc(myCode());$('codeOut').textContent='';$('qr').innerHTML='';$('qr').classList.add('hide');
+  $('qrToggle').classList.add('hide');$('qrDownload').classList.add('hide');currentQrSvg='';
+  $('pErr').textContent='Your code is turned off.'
+ }catch(x){$('pErr').textContent='Could not turn off the code. Try again.'}};
  $('codeUse').onclick=async()=>{const c=clean($('codeIn').value).replace(/-/g,'');if(!c)return;
   try{const d=(await F.getDoc(F.doc(db,'friendCodes',c))).data();
    if(!d||d.createdAt.toMillis()+HOURS2<Date.now()){$('pErr').textContent='That code is wrong or has expired.';return}
@@ -460,7 +620,13 @@ async function boot(){
    l.append(s)});
   if(!may&&minor)vErr('Voice in this room is for friends of the host.');
  }
- const sendReport=r=>{F.addDoc(F.collection(db,'ownerReports'),{...r,roomId:R.id}).catch(()=>{});return F.addDoc(F.collection(R.ref,'reports'),r)};
+ const sendReport=r=>{
+  if(!me)return Promise.reject(new Error('Sign in to report a user.'));
+  return F.addDoc(F.collection(db,'ownerReports'),{
+   ...r,roomId:R?R.id:null,reporterName:profile&&profile.name||'User',
+   createdAt:F.serverTimestamp()
+  });
+ };
  const vErr=t=>{$('vErr').textContent=t||'';};
  function vSend(ref,to,type,data){return F.addDoc(F.collection(ref,'signals'),{from:me.uid,to,type,data:JSON.stringify(data),at:Date.now()}).catch(()=>{})}
  function vClosePeer(id){
@@ -524,9 +690,10 @@ async function boot(){
   if(R.members[hu]&&fresh(R.members[hu]))return;
   R.claiming=true;F.updateDoc(R.ref,{hostUid:me.uid}).catch(()=>{}).finally(()=>{if(R)R.claiming=false})}
  function watchReports(){
+  // Reports are private to the ChatBox owner dashboard, never room hosts.
   if(reportUnsub){reportUnsub();reportUnsub=null}
-  if(R&&R.host)reportUnsub=F.onSnapshot(F.collection(R.ref,'reports'),s=>{reports=s.docs.map(d=>({id:d.id,...d.data()}));updateSettings()},()=>{});
-  else reports=[]}
+  reports=[];
+ }
  function leaveRoom(msg){
   stopVoice();clearInterval(hb);hb=null;roomUnsubs.forEach(f=>f());roomUnsubs=[];if(reportUnsub){reportUnsub();reportUnsub=null}
   if(R&&me)F.deleteDoc(F.doc(R.ref,'members',me.uid)).catch(()=>{});
@@ -563,9 +730,9 @@ async function boot(){
  function updateSettings(){
   if(!R)return;
   const sb=$('settingsBtn');sb.classList.remove('hide');$('hostPart').classList.toggle('hide',!R.host);
-  sb.textContent='Settings'+(R.host&&reports.length?' ('+reports.length+')':'');sb.classList.toggle('alert',R.host&&reports.length>0);
+  sb.textContent='Settings';sb.classList.remove('alert');
   const vw=$('vOptWrap');if(vw){const show=R.host&&profile.group!=='adult';vw.classList.toggle('hide',!show);if(show)$('vOpt').checked=!!(R.data&&R.data.voiceOn)}
-  renderMembers();renderReports()}
+  renderMembers()}
  document.addEventListener('change',e=>{if(e.target&&e.target.id==='vOpt'&&R&&R.host){const on=e.target.checked;F.updateDoc(R.ref,{voiceOn:on}).catch(()=>{e.target.checked=!on;$('modNote').textContent='Could not change voice. Check that the newest database rules are published.'})}});
  async function kickUid(uid){
   try{await F.updateDoc(R.ref,{['kicks.'+uid]:Date.now()+KICK_MS});F.deleteDoc(F.doc(R.ref,'members',uid)).catch(()=>{})}
@@ -602,7 +769,42 @@ async function boot(){
    const k=document.createElement('button');k.className='kick';k.textContent='Kick';k.onclick=()=>kickUid(rp.targetUid);
    const x=document.createElement('button');x.className='dis';x.textContent='Dismiss';x.onclick=()=>F.deleteDoc(F.doc(R.ref,'reports',rp.id)).catch(()=>{});
    acts.append(k,x);r.append(tx,acts);box.append(r)})}
- $('settingsBtn').onclick=()=>{$('settingsPanel').classList.toggle('hide');renderMembers();renderReports()};
+
+ async function banReportedUser(uid,reportId){
+  if(!isOwner(me&&me.uid)){return}
+  if(!uid||uid===me.uid){$('ownerModNote').textContent='You cannot ban your own owner account.';return}
+  if(!confirm('Permanently ban the email address belonging to this account?'))return;
+  try{
+   const privateEmail=await F.getDoc(F.doc(db,'accountEmails',uid));
+   const email=privateEmail.exists()?String(privateEmail.data().email||'').trim().toLowerCase():'';
+   if(!email||!okEmail(email)){throw new Error('This account has no private email record yet. The user may need to sign in again before an email ban can be applied.')}
+   const batch=F.writeBatch(db);
+   batch.set(F.doc(db,'bannedEmails',email),{email,bannedUid:uid,bannedAt:Date.now(),bannedBy:me.uid,sourceReport:reportId});
+   batch.set(F.doc(db,'bannedAccounts',uid),{email,bannedAt:Date.now(),bannedBy:me.uid,sourceReport:reportId});
+   batch.delete(F.doc(db,'ownerReports',reportId));
+   await batch.commit();
+   $('ownerModNote').textContent='Permanent ban saved for '+email+'.';
+  }catch(e){$('ownerModNote').textContent=e&&e.message?e.message:'Could not ban this email. Check the owner-only Firestore rules.'}
+ }
+ function renderOwnerReports(){
+  const box=$('ownerReports');if(!box||!isOwner(me&&me.uid))return;
+  box.innerHTML='';
+  if(!ownerReports.length){box.textContent='No reports right now.';return}
+  ownerReports.forEach(rp=>{
+   const card=document.createElement('div');card.className='owner-report';
+   const head=document.createElement('b');head.textContent='Reported account: '+String(rp.targetName||'Unknown').slice(0,50);
+   const detail=document.createElement('p');detail.textContent=String(rp.text||'No report details supplied').slice(0,500);
+   const meta=document.createElement('small');meta.textContent='Reporter: '+String(rp.reporterName||rp.reporterUid||'Unknown')+' · Account ID: '+String(rp.targetUid||'Unknown');
+   const actions=document.createElement('div');actions.className='owner-report-actions';
+   const ban=document.createElement('button');ban.className='kick';ban.type='button';ban.textContent='Permanently ban email';
+   ban.disabled=!rp.targetUid;ban.onclick=()=>banReportedUser(rp.targetUid,rp.id);
+   const dismiss=document.createElement('button');dismiss.className='dis';dismiss.type='button';dismiss.textContent='Dismiss report';
+   dismiss.onclick=()=>F.deleteDoc(F.doc(db,'ownerReports',rp.id)).catch(()=>{$('ownerModNote').textContent='Could not dismiss report.'});
+   actions.append(ban,dismiss);card.append(head,detail,meta,actions);box.append(card);
+  });
+ }
+
+ $('settingsBtn').onclick=()=>{$('settingsPanel').classList.toggle('hide');renderMembers()};
 
 }
 boot();
