@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>ChatBox</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div class="side" id="side">
@@ -51,6 +51,12 @@
 </div>
 <p class="sm" id="groupInfo" style="margin:-6px 0 10px"></p>
 <button class="ghost" id="notifyBtn" style="width:100%">Turn on notifications</button>
+<div id="ownerModWrap" class="hide owner-panel">
+ <div class="sec">Owner moderation dashboard</div>
+ <p class="sm">Private reports visible only to designated owner accounts.</p>
+ <div id="ownerReports"></div>
+ <p class="err" id="ownerModNote" style="margin:8px 0 0"></p>
+</div>
 <div id="reqWrap" class="hide">
 <div class="sec">Friend requests</div>
 <div id="reqList"></div>
@@ -69,7 +75,9 @@
 <p class="sm">Only swap codes with people you know in real life. A code works for 2 hours, and you choose who to accept.</p>
 <button class="ghost" id="codeMake" style="width:100%">Make my friend code</button>
 <p style="text-align:center"><span class="code" id="codeOut"></span></p>
-<div id="qr"></div>
+<div id="qr" class="hide" aria-live="polite"></div>
+<button class="ghost hide" id="qrToggle" type="button" style="width:100%;margin-top:8px">Show QR code</button>
+<button class="ghost hide" id="qrDownload" type="button" style="width:100%;margin-top:8px">Download QR as PNG</button>
 <button class="x" id="codeOff" style="font-size:13px;text-decoration:underline">Turn off my code</button>
 <input type="text" id="codeIn" placeholder="Their friend code" maxlength="14" autocomplete="off">
 <p class="err" id="pErr" style="margin:0 0 8px"></p>
@@ -204,6 +212,6 @@ window.addEventListener('load',function(){setTimeout(function(){if(!window.__cha
 })();
 </script>
 <script src="qrcode.js"></script>
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>
