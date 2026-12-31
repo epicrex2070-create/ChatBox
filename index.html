@@ -57,12 +57,15 @@
 <div class="sec">Blocked</div>
 <div id="blockList"></div>
 </div>
-<div class="sec">Your people</div>
+<div class="sec">Friends</div>
 <div id="people"></div>
 <div class="add">
-<input type="text" id="pName" placeholder="Their name" maxlength="30" autocomplete="off"> <input type="email" id="pEmail" placeholder="Their email" autocomplete="off">
+<p class="sm">Only swap codes with people you know in real life. Codes last 15 minutes.</p>
+<button class="ghost" id="codeMake" style="width:100%">Make my friend code</button>
+<p style="text-align:center"><span class="code" id="codeOut"></span></p>
+<input type="text" id="codeIn" placeholder="Their friend code" maxlength="12" autocomplete="off">
 <p class="err" id="pErr" style="margin:0 0 8px"></p>
-<button class="primary" id="pAdd" style="width:100%">Add person</button>
+<button class="primary" id="codeUse" style="width:100%">Send friend request</button>
 </div>
 </div>
 <div class="themebar">
@@ -92,7 +95,7 @@ to a chat to use!</h1>
 <ol>
 <li>On the left, create an account and verify your email (one time).</li>
 <li>First time only: pick a nickname and your age group.</li>
-<li>Press <b>Create a room</b>, then use the round button next to a saved person to invite them.</li>
+<li>Press <b>Create a room</b>, then use the round button next to a friend to invite them.</li>
 </ol>
 </div>
 <div class="step">
@@ -183,6 +186,6 @@ window.addEventListener('error',function(e){if(e&&e.filename&&/app\.js/.test(e.f
 window.addEventListener('load',function(){setTimeout(function(){if(!window.__chatboxOK)bar('ChatBox did not start. app.js is missing, misnamed, or cut off. Check that it ends with: END OF app.js')},4000)});
 })();
 </script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>
