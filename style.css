@@ -183,3 +183,15 @@ body.picbg{background-repeat:repeat;background-position:top left}
 body.picbg .side,body.picbg .card{background:color-mix(in srgb,var(--surf) 82%,transparent)}
 body.picbg .box{background:transparent}
 body.picbg .m.them{background:var(--soft2)}
+
+
+/* QR code controls and owner-only moderation dashboard */
+#qr{padding:12px 0;text-align:center}
+#qr svg{display:block;width:220px;height:220px;max-width:100%;margin:10px auto;background:#fff;border-radius:12px}
+.owner-panel{margin:14px 0;padding:12px;border:1px solid var(--line2);border-radius:14px;background:var(--soft);text-align:left}
+.owner-report{padding:12px;margin:10px 0;border:1px solid var(--line2);border-radius:12px;background:var(--surf);overflow-wrap:anywhere}
+.owner-report p{margin:7px 0;font-size:13px;color:var(--ink);white-space:pre-wrap}
+.owner-report small{display:block;color:var(--mut2);font-size:11px}
+.owner-report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.owner-report-actions button{font-size:12px;padding:7px 12px}
+body.picbg{background-repeat:repeat;background-position:center top;background-size:cover;background-attachment:fixed}
