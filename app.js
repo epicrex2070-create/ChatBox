@@ -248,24 +248,30 @@ async function boot(){
    s.docs.forEach(d=>{const x=d.data(),id=x.users.find(u=>u!==me.uid),name=x.names[id];
     if(x.status==='accepted')friends.push({id,name});
     else if(x.from===me.uid)reqOut.push({toUid:id,status:'pending'});
-    else reqIn.push({fromUid:id,fromName:name})});
+    else reqIn.push({fromUid:id,fromName:name,viaCode:!!x.code})});
    renderPeople();renderReqs();renderMembers();vUI()},()=>{}));
   renderPeople();renderInvites();renderReqs()}
  function stopUser(){GROUP='minor';unsubUser.forEach(f=>f());unsubUser=[];leaveRoom();invites=[];friends=[];blocked=[];blockedSet=new Set();reqIn=[];reqOut=[];invitesU=[]}
  function mergeInv(){const seen=new Set();const seenKey=new Set();invites=invitesU.filter(i=>Date.now()-i.at<1800000&&!blockedSet.has(i.fromUid)&&!seen.has(i.id)&&seen.add(i.id)&&!seenKey.has(i.fromUid+'|'+i.code)&&seenKey.add(i.fromUid+'|'+i.code));renderInvites()}
 
  /* ---------- friend codes & friends list ---------- */
+ const HOURS2=7200000,dash=c=>c.match(/.{1,4}/g).join('-');
+ const myCode=()=>F.doc(db,'users',me.uid,'settings','code');
  $('codeMake').onclick=async()=>{const c=rnd(12);
-  try{await F.setDoc(F.doc(db,'friendCodes',c),{uid:me.uid,name:profile.name,expiresAt:F.Timestamp.fromMillis(Date.now()+15*60000)});
-   $('codeOut').textContent=c;$('pErr').textContent=''}
+  try{await F.writeBatch(db)
+    .set(F.doc(db,'friendCodes',c),{uid:me.uid,name:profile.name,group:profile.group,createdAt:F.serverTimestamp()})
+    .set(myCode(),{code:c}).commit();
+   $('codeOut').textContent=dash(c);$('pErr').textContent='Write it down. It works for 2 hours.'}
   catch(x){$('pErr').textContent='Could not make a code. Try again.'}};
- $('codeUse').onclick=async()=>{const c=clean($('codeIn').value);if(!c)return;
+ $('codeOff').onclick=async()=>{try{await F.deleteDoc(myCode());$('codeOut').textContent='';$('pErr').textContent='Your code is turned off.'}
+  catch(x){$('pErr').textContent='Could not turn off the code. Try again.'}};
+ $('codeUse').onclick=async()=>{const c=clean($('codeIn').value).replace(/-/g,'');if(!c)return;
   try{const d=(await F.getDoc(F.doc(db,'friendCodes',c))).data();
-   if(!d||d.expiresAt.toMillis()<Date.now()){$('pErr').textContent='That code is wrong or has expired.';return}
+   if(!d||d.createdAt.toMillis()+HOURS2<Date.now()){$('pErr').textContent='That code is wrong or has expired.';return}
    if(d.uid===me.uid){$('pErr').textContent='That is your own code.';return}
    if(isFriend(d.uid)||isPending(d.uid)){$('pErr').textContent='You are already friends or have a request waiting.';return}
-   await sendRequest(d.uid,d.name,{code:c});$('codeIn').value='';$('pErr').textContent='Request sent.'}
-  catch(x){$('pErr').textContent='Could not send a request with that code.'}};
+   await sendRequest(d.uid,d.name,{code:c});$('codeIn').value='';$('pErr').textContent='Request sent. They need to accept it.'}
+  catch(x){$('pErr').textContent='That code did not work. It may be wrong, expired, turned off or from another age group.'}};
  function renderPeople(){
   if(!me)return;
   const box=$('people');box.innerHTML='';
@@ -336,7 +342,7 @@ async function boot(){
   shown.forEach(r=>{
    const d=document.createElement('div');d.className='person';
    const nm=document.createElement('div');nm.className='nm';
-   const b=document.createElement('b');b.textContent=String(r.fromName||'Someone').slice(0,30);const sm=document.createElement('small');sm.textContent='wants to be friends';nm.append(b,sm);
+   const b=document.createElement('b');b.textContent=String(r.fromName||'Someone').slice(0,30);const sm=document.createElement('small');sm.textContent=r.viaCode?'used your friend code. Accept only if you know them':'sent a request from a room';nm.append(b,sm);
    const ok=document.createElement('button');ok.className='logo join';ok.textContent='Accept';
    ok.onclick=()=>F.updateDoc(fref(r.fromUid),{status:'accepted'}).catch(()=>{});
    const no=document.createElement('button');no.className='x';no.textContent='Decline';no.style.cssText='font-size:13px;font-weight:600;color:var(--err);border:2px solid var(--err);border-radius:10px;padding:6px 10px;background:var(--surf)';
