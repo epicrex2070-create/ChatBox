@@ -5,9 +5,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <title>ChatBox</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div class="side" id="side">
@@ -45,6 +48,7 @@
 <span id="meLabel"></span><button class="ghost" id="lOut" style="padding:4px 10px;font-size:13px">Sign out</button>
 </div>
 <p class="sm" id="groupInfo" style="margin:-6px 0 10px"></p>
+<button class="ghost" id="notifyBtn" style="width:100%">Turn on notifications</button>
 <div id="reqWrap" class="hide">
 <div class="sec">Friend requests</div>
 <div id="reqList"></div>
@@ -81,6 +85,11 @@ Theme: <span id="themeName">Original</span>
 </div>
 <div class="card">
 <div id="home">
+<svg width="88" height="88" viewBox="0 0 512 512" role="img" aria-label="ChatBox logo" style="display:block;margin:0 auto 12px">
+<rect width="512" height="512" rx="140" style="fill:var(--pri)"/>
+<path style="fill:var(--onpri)" d="M176 120h160a80 80 0 0 1 80 80v64a80 80 0 0 1-80 80h-96l-90 71v-78a80 80 0 0 1-54-73v-64a80 80 0 0 1 80-80z"/>
+<g style="fill:var(--pri)"><circle cx="176" cy="232" r="24"/><circle cx="256" cy="232" r="24"/><circle cx="336" cy="232" r="24"/></g>
+</svg>
 <h1>sign in and connect
 <br>
 to a chat to use!</h1>
@@ -149,7 +158,7 @@ Special thanks to Jax (beta tester), Chatbox Team (creator).</p>
 <div>
 Room: <span class="code" id="roomLabel"></span> <span class="code" id="groupLabel" style="font-size:12px"></span>
 </div>
-<span style="display:flex;gap:8px"><button class="ghost hide" id="settingsBtn" style="padding:6px 14px;font-size:14px">Settings</button><button class="ghost" id="leave" style="padding:6px 14px;font-size:14px">Leave</button></span>
+<span style="display:flex;gap:8px"><button class="ghost" id="toFriends" style="padding:6px 14px;font-size:14px">Friends</button><button class="ghost hide" id="settingsBtn" style="padding:6px 14px;font-size:14px">Settings</button><button class="ghost" id="leave" style="padding:6px 14px;font-size:14px">Leave</button></span>
 </div>
 <div id="voiceBar" class="hide voice">
 <div class="vtop">
@@ -187,6 +196,6 @@ window.addEventListener('error',function(e){if(e&&e.filename&&/app\.js/.test(e.f
 window.addEventListener('load',function(){setTimeout(function(){if(!window.__chatboxOK)bar('ChatBox did not start. app.js is missing, misnamed, or cut off. Check that it ends with: END OF app.js')},4000)});
 })();
 </script>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
