@@ -195,3 +195,15 @@ body.picbg .m.them{background:var(--soft2)}
 .owner-report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .owner-report-actions button{font-size:12px;padding:7px 12px}
 body.picbg{background-repeat:repeat;background-position:center top;background-size:cover;background-attachment:fixed}
+
+
+/* Moving Tiles background mode */
+body.pictiles{background-image:none !important;background-color:var(--bg);overflow-x:hidden}
+.bg-tile-layer{position:fixed;inset:0;z-index:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);overflow:hidden;pointer-events:none;}
+.bg-moving-tile{min-width:0;min-height:0;background-size:cover;background-position:center;background-repeat:no-repeat;opacity:.82;animation:bgTileDrift 18s ease-in-out infinite alternate;animation-delay:calc(var(--tile-index)*-1.35s);}
+.bg-moving-tile:nth-child(3n){animation-direction:alternate-reverse;}
+.bg-moving-tile:nth-child(4n){background-position:35% 65%;}
+@keyframes bgTileDrift{0%{transform:scale(1.08) translate3d(-5%,-4%,0)}50%{transform:scale(1.18) translate3d(5%,4%,0)}100%{transform:scale(1.1) translate3d(-3%,5%,0)}}
+body.pictiles .side,body.pictiles .card{position:relative;z-index:1;background:color-mix(in srgb,var(--surf) 84%,transparent)}
+body.pictiles .box{background:color-mix(in srgb,var(--surf) 78%,transparent)}
+@media(prefers-reduced-motion:reduce){.bg-moving-tile{animation:none}}
