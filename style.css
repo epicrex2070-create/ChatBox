@@ -231,3 +231,7 @@ body.picbg.bg-tiles{
  body.picbg.bg-scroll{background-position:center center!important}
  body.picbg.bg-tiles{background-position:0 0!important}
 }
+
+
+/* friends only: no public room, no adding from rooms */
+#bPublic,.fbtn,#reports,#hostPart .sec{display:none}
