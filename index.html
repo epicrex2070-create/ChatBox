@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>ChatBox</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <div class="side" id="side">
@@ -95,6 +95,7 @@ Theme: <span id="themeName">Original</span>
 <select id="bgMode" style="display:block;width:100%;max-width:260px;margin:6px 0 10px;padding:9px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surf);color:var(--ink);font:inherit">
 <option value="fill">Screen Fill</option>
 <option value="tiles">Moving Tiles</option>
+<option value="scroll">Smooth Scroll</option>
 </select>
 <button class="ghost hide" id="bgOff" type="button" style="font-size:13px">Remove picture</button>
 <p class="err" id="bgErr" style="margin:0"></p>
@@ -217,6 +218,6 @@ window.addEventListener('load',function(){setTimeout(function(){if(!window.__cha
 })();
 </script>
 <script src="qrcode.js"></script>
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>
