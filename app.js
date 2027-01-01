@@ -160,52 +160,35 @@ function customTheme(){
 })();
 
 
-/* ---------- custom background picture ---------- */
+/* ---------- custom background picture and display modes: Screen Fill, Moving Tiles, Smooth Scroll ---------- */
 (function setupBackgroundPicture(){
- const fileInput=$('bgFile'),off=$('bgOff'),error=$('bgErr'),modeInput=$('bgMode');
- if(!fileInput||!off||!error||!modeInput)return;
+ const fileInput=$('bgFile'),off=$('bgOff'),error=$('bgErr'),mode=$('bgMode');
+ if(!fileInput||!off||!error)return;
  const KEY='chatbox-background-picture-v1';
- const MODE_KEY='chatbox-background-display-mode-v1';
- let currentData='';
- let tileLayer=null;
- function getMode(){return modeInput.value==='tiles'?'tiles':'fill'}
- function removeTiles(){if(tileLayer){tileLayer.remove();tileLayer=null}}
- function renderTiles(data){
-  removeTiles();
-  if(!data)return;
-  tileLayer=document.createElement('div');
-  tileLayer.className='bg-tile-layer';
-  tileLayer.setAttribute('aria-hidden','true');
-  const count=12;
-  for(let i=0;i<count;i++){
-   const tile=document.createElement('div');
-   tile.className='bg-moving-tile';
-   tile.style.backgroundImage='url("'+data+'")';
-   tile.style.setProperty('--tile-index',String(i));
-   tileLayer.append(tile);
-  }
-  document.body.append(tileLayer);
+ const MODE_KEY='chatbox-background-mode-v1';
+ function applyMode(value){
+  const chosen=['fill','tiles','scroll'].includes(value)?value:'fill';
+  document.body.classList.toggle('bg-scroll',chosen==='scroll');
+  document.body.classList.toggle('bg-tiles',chosen==='tiles');
+  if(mode)mode.value=chosen;
+  try{localStorage.setItem(MODE_KEY,chosen)}catch(e){}
  }
  function apply(data){
-  currentData=data||'';
-  const mode=getMode();
-  document.body.style.backgroundImage=(currentData&&mode==='fill')?'url("'+currentData+'")':'';
-  document.body.classList.toggle('picbg',!!currentData&&mode==='fill');
-  document.body.classList.toggle('pictiles',!!currentData&&mode==='tiles');
-  if(currentData&&mode==='tiles')renderTiles(currentData);else removeTiles();
-  off.classList.toggle('hide',!currentData);
+  if(data){
+   document.body.style.backgroundImage='url("'+data+'")';
+   document.body.classList.add('picbg');
+   off.classList.remove('hide');
+  }else{
+   document.body.style.backgroundImage='';
+   document.body.classList.remove('picbg','bg-scroll','bg-tiles');
+   off.classList.add('hide');
+  }
  }
- try{
-  const savedMode=localStorage.getItem(MODE_KEY);
-  if(savedMode==='tiles'||savedMode==='fill')modeInput.value=savedMode;
-  const saved=localStorage.getItem(KEY);
-  if(saved){currentData=saved;apply(saved)}
- }catch(e){}
- modeInput.addEventListener('change',()=>{
-  try{localStorage.setItem(MODE_KEY,getMode())}catch(e){}
-  apply(currentData);
-  if(currentData)error.textContent=getMode()==='tiles'?'Moving Tiles mode applied.':'Screen Fill mode applied.';
- });
+ let savedMode='fill';
+ try{savedMode=localStorage.getItem(MODE_KEY)||'fill'}catch(e){}
+ applyMode(savedMode);
+ try{const saved=localStorage.getItem(KEY);if(saved)apply(saved)}catch(e){}
+ if(mode)mode.addEventListener('change',()=>applyMode(mode.value));
  fileInput.addEventListener('change',()=>{
   const file=fileInput.files&&fileInput.files[0];error.textContent='';
   if(!file)return;
@@ -229,7 +212,6 @@ function customTheme(){
      const ctx=canvas.getContext('2d');
      ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
      ctx.drawImage(img,0,0,canvas.width,canvas.height);
-     // A compact JPEG keeps the saved preference small; GIFs use their first frame.
      const data=canvas.toDataURL('image/jpeg',0.82);
      apply(data);
      try{localStorage.setItem(KEY,data);error.textContent='Background picture applied and saved.'}
@@ -357,6 +339,7 @@ async function boot(){
    if(s.exists()){F.signOut(auth).catch(()=>{});$('lErr').textContent='This account has been permanently banned from ChatBox.'}
   },()=>{});
   const owner=isOwner(me.uid);
+  document.body.classList.toggle('owner-account',owner);
   $('ownerModWrap').classList.toggle('hide',!owner);
   if(owner){
    if(ownerReportUnsub)ownerReportUnsub();
@@ -387,6 +370,7 @@ async function boot(){
   if(ownerReportUnsub){ownerReportUnsub();ownerReportUnsub=null}
   if(banWatchUnsub){banWatchUnsub();banWatchUnsub=null}
   ownerReports=[];const ownerBox=$('ownerReports');if(ownerBox)ownerBox.innerHTML='';
+  document.body.classList.remove('owner-account');
   $('ownerModWrap').classList.add('hide');
   leaveRoom();invites=[];friends=[];blocked=[];blockedSet=new Set();reqIn=[];reqOut=[];invitesU=[]
  }
