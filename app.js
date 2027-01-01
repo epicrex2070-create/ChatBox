@@ -16,6 +16,8 @@ const CAP=4,GL={minor:'Under 18',adult:'18+'};
 const PUBLIC_MINOR=false; /* keep false: under 18 users never get an open room with strangers */
 const clean=s=>s.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
+const weakCode=c=>c.length<5||!/[a-z]/.test(c)||!/[0-9]/.test(c)||/(.)\1\1/.test(c)||/012|123|234|345|456|567|678|789|987|654|321|abc|bcd|cde|def|xyz|qwe|asd|zxc|pass|chat|room|test|love|admin|school|game/.test(c);
+const goodCode=()=>{let c;do c=rnd(8);while(weakCode(c));return c};
 const okEmail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 const fmt=l=>l.startsWith('it ')?l:'it looks like it shares '+l;
 /* ---------- automod ---------- */
@@ -448,7 +450,7 @@ async function boot(){
  function renderPeople(){
   if(!me)return;
   const box=$('people');box.innerHTML='';
-  if(!friends.length){box.innerHTML='<p class="sm">No friends yet. Add someone from a room, or swap friend codes with someone you know.</p>';return}
+  if(!friends.length){box.innerHTML='<p class="sm">No friends yet. Swap friend codes with someone you know.</p>';return}
   friends.forEach(f=>{
    const d=document.createElement('div');d.className='person';
    const nm=document.createElement('div');nm.className='nm';const b=document.createElement('b');b.textContent=f.name;nm.append(b);
@@ -459,7 +461,7 @@ async function boot(){
    d.append(btn,nm,x);box.append(d)})}
  async function inviteTo(to,btn){
   if(!R)return;
-  if(profile.group==='minor'&&!R.host){btn.textContent='!';btn.title='Only the host can invite';return}
+  if(!R.host){btn.textContent='!';btn.title='Only the host can invite';return}
   if(R.code==='public'){btn.textContent='!';btn.title='Public room: nothing to invite to';return}
   try{await F.addDoc(F.collection(db,'invites'),{...to,fromUid:me.uid,fromName:profile.name,code:R.code,group:profile.group,at:Date.now()});
    btn.className='logo sent';btn.textContent='Invited ✓'}
@@ -558,14 +560,14 @@ async function boot(){
  const homeNote=m=>{$('kickNote').textContent=m||''};
  $('bCreate').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
   if(profile.group==='minor'){enter(rnd(16));return}
-  $('cCode').value=rnd(6);$('cErr').textContent='';show('createView')};
+  $('cCode').value=goodCode();$('cErr').textContent='';show('createView')};
  $('bPublic').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
   if(profile.group==='minor'&&!PUBLIC_MINOR){homeNote('Public rooms are for 18+ only.');return}enter('public')};
  $('bJoin').onclick=()=>{homeNote('');if(!profile){homeNote('Please sign in first (left panel).');return}
   $('jCode').value='';$('jErr').textContent='';show('joinView');$('jCode').focus()};
  document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('home'));
- $('rand').onclick=()=>$('cCode').value=rnd(6);
- $('cGo').onclick=()=>{const c=clean($('cCode').value);if(c.length<3){$('cErr').textContent='Use at least 3 letters or numbers.';return}enter(c)};
+ $('rand').onclick=()=>$('cCode').value=goodCode();
+ $('cGo').onclick=()=>{const c=clean($('cCode').value);if(weakCode(c)){$('cErr').textContent='Use 5+ letters and numbers, with no easy words or patterns.';return}enter(c)};
  $('jGo').onclick=()=>{const c=clean($('jCode').value);if(!c){$('jErr').textContent='Please enter a room code.';return}enter(c)};
  $('jCode').onkeydown=e=>{if(e.key==='Enter')$('jGo').click()};
  $('cCode').onkeydown=e=>{if(e.key==='Enter')$('cGo').click()};
@@ -585,7 +587,7 @@ async function boot(){
     if(ms.docs.filter(d=>d.id!==me.uid&&fresh(d.data())).length>=CAP){show('home');homeNote('That room is full (under 18 rooms hold up to '+CAP+' people).');return}}
   }catch(e){show('home');homeNote(minor?'Could not open the room. You need to be friends with the host.':'Could not open the room. Check your connection.');return}
   R={id,code,ref,host:false,members:{},data:null};seenMsgs=new Set();reports=[];
-  $('roomLabel').textContent=code==='public'?'Public room':(minor?'Private room':code);
+  $('roomLabel').textContent=(minor?'Private room':code);
   $('groupLabel').textContent=GL[profile.group]+' group';
   $('box').innerHTML='<div class="empty" id="empty">No messages yet.'+(minor?' Invite a friend from the left panel.':' Share your room code so someone can join.')+'</div>';
   $('modNote').textContent='';$('status').textContent='Connected as '+profile.name+'.'+(code==='public'?' This is an open room for anyone 18+. Never share personal info. Use Settings to add friends.':'');homeNote('');show('chatView');
@@ -723,11 +725,11 @@ async function boot(){
   const b=document.createElement('b');b.textContent=mine?name+' (you)':name;h.append(b);{const tg=tagEl(o.uid||(mine&&me?me.uid:''));if(tg)h.append(tg)}
   if(!mine&&!o.hidden&&o.uid){const r=document.createElement('button');r.className='rep';r.textContent='Report';
    r.onclick=()=>{if(!R)return;sendReport({reporterUid:me.uid,targetUid:o.uid,targetName:name.slice(0,30),text:text.slice(0,200),at:Date.now()}).catch(()=>{});
-    d.innerHTML='';const s=document.createElement('i');s.textContent='You reported this message. The host has been told.';d.append(s)};
+    d.innerHTML='';const s=document.createElement('i');s.textContent='You reported this message. The ChatBox owner has been told.';d.append(s)};
    h.append(r);
    const bb=document.createElement('button');bb.className='rep fr';bb.textContent='Block';bb.onclick=()=>{blockUser(o.uid,name);d.remove()};h.append(bb);
    const fb=document.createElement('button');fb.className='rep fr';fb.textContent=isFriend(o.uid)?'Friends':'Add friend';fb.disabled=isFriend(o.uid);
-   fb.onclick=()=>{addFriend(o.uid,name);fb.textContent='Requested';fb.disabled=true};h.append(fb)}
+   fb.onclick=()=>{addFriend(o.uid,name);fb.textContent='Requested';fb.disabled=true};}
   const t=document.createElement('span');t.textContent=text;if(o.hidden){d.style.opacity='.6';t.style.fontStyle='italic'}
   d.append(h,t);$('box').append(d);$('box').scrollTop=1e9}
  $('form').onsubmit=async e=>{e.preventDefault();
@@ -769,7 +771,7 @@ async function boot(){
    if(R.host){
     const h2=document.createElement('button');h2.className='dis';h2.textContent='Make host';h2.onclick=()=>makeHost(id);
     const k=document.createElement('button');k.className='kick';k.textContent='Kick';k.onclick=()=>kickUid(id);
-    if(profile.group==='adult')acts.append(h2);acts.append(k)}
+    acts.append(k)}
    r.append(nm,acts);box.append(r)})}
  function renderReports(){
   const box=$('reports');if(!box||!R||!R.host)return;box.innerHTML='';
